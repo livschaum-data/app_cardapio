@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Opções de ícone — Planejador de Cardápio</title>
+<style>
+  :root {
+    --primaria: #C95F4A;
+    --destaque: #719A83;
+    --fundo: #F6F6F3;
+    --texto: #303432;
+    --cinza: #737975;
+    --borda: #DADFDA;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 28px 64px;
+    background: var(--fundo);
+    color: var(--texto);
+    font-family: "Segoe UI", Roboto, sans-serif;
+  }
+  header { max-width: 1180px; margin: 0 auto 32px; }
+  h1 { font-size: 26px; margin: 0 0 6px; color: var(--primaria); }
+  header p { margin: 0; color: var(--cinza); max-width: 70ch; }
+  .grade {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 20px;
+  }
+  .opcao {
+    background: #fff;
+    border: 1px solid var(--borda);
+    border-radius: 14px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .opcao-topo { display: flex; align-items: center; gap: 16px; }
+  .opcao img.grande { width: 128px; height: 128px; border-radius: 28px; flex: 0 0 128px; }
+  .letra {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    border-radius: 8px;
+    background: var(--destaque);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .opcao h2 { font-size: 17px; margin: 0 0 4px; }
+  .opcao p { margin: 0; font-size: 13px; color: var(--cinza); line-height: 1.45; }
+  .tamanhos {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--borda);
+  }
+  .tamanhos figure { margin: 0; text-align: center; }
+  .tamanhos figcaption { font-size: 10px; color: var(--cinza); margin-top: 4px; }
+  .tamanhos img { display: block; }
+  .rodape {
+    max-width: 1180px;
+    margin: 36px auto 0;
+    font-size: 13px;
+    color: var(--cinza);
+  }
+  code { background: #fff; border: 1px solid var(--borda); border-radius: 5px; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Escolha o ícone do app</h1>
+  <p>Seis direções ligadas a refeição e cardápio, todas na paleta do app (terracota, sálvia e creme).
+     Compare o desenho grande e a leitura nos tamanhos reais de 96, 48 e 32 px.</p>
+</header>
+
+<main class="grade">
+  <article class="opcao">
+    <div class="opcao-topo">
+      <img class="grande" src="opcao-d.png" alt="Prato com garfo e faca">
+      <div>
+        <span class="letra">D</span>
+        <h2>Prato + talheres</h2>
+        <p>Leitura mais imediata de “refeição” e a que continua nítida em 32 px. Mais universal, menos “lista”.</p>
+      </div>
+    </div>
+    <div class="tamanhos">
+      <figure><img src="opcao-d.png" width="48" height="48" alt=""><figcaption>48</figcaption></figure>
+      <figure><img src="opcao-d.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+      <figure><img src="opcao-d.png" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="opcao">
+    <div class="opcao-topo">
+      <img class="grande" src="opcao-e.png" alt="Cartão de cardápio">
+      <div>
+        <span class="letra">E</span>
+        <h2>Cartão de cardápio</h2>
+        <p>Um menu impresso: título e lista de pratos. Literal, mas lembra documento/recibo quando pequeno.</p>
+      </div>
+    </div>
+    <div class="tamanhos">
+      <figure><img src="opcao-e.png" width="48" height="48" alt=""><figcaption>48</figcaption></figure>
+      <figure><img src="opcao-e.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+      <figure><img src="opcao-e.png" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="opcao">
+    <div class="opcao-topo">
+      <img class="grande" src="opcao-g.png" alt="Livro de receitas">
+      <div>
+        <span class="letra">G</span>
+        <h2>Livro de receitas</h2>
+        <p>Liga direto à aba “Livro de receitas”. Fala de receitas, não exatamente de cardápio.</p>
+      </div>
+    </div>
+    <div class="tamanhos">
+      <figure><img src="opcao-g.png" width="48" height="48" alt=""><figcaption>48</figcaption></figure>
+      <figure><img src="opcao-g.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+      <figure><img src="opcao-g.png" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="opcao">
+    <div class="opcao-topo">
+      <img class="grande" src="opcao-h.png" alt="Tigela com vapor">
+      <div>
+        <span class="letra">H</span>
+        <h2>Tigela com vapor</h2>
+        <p>Comida quente, feita em casa. Aconchegante; o vapor desaparece nos tamanhos mínimos.</p>
+      </div>
+    </div>
+    <div class="tamanhos">
+      <figure><img src="opcao-h.png" width="48" height="48" alt=""><figcaption>48</figcaption></figure>
+      <figure><img src="opcao-h.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+      <figure><img src="opcao-h.png" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="opcao">
+    <div class="opcao-topo">
+      <img class="grande" src="opcao-i.png" alt="Cloche">
+      <div>
+        <span class="letra">I</span>
+        <h2>Cloche</h2>
+        <p>Prato sendo servido. Elegante e limpo, ótimo em tamanho pequeno; remete mais a restaurante.</p>
+      </div>
+    </div>
+    <div class="tamanhos">
+      <figure><img src="opcao-i.png" width="48" height="48" alt=""><figcaption>48</figcaption></figure>
+      <figure><img src="opcao-i.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+      <figure><img src="opcao-i.png" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="opcao">
+    <div class="opcao-topo">
+      <img class="grande" src="opcao-j.png" alt="Lista de refeições">
+      <div>
+        <span class="letra">J</span>
+        <h2>Lista de refeições</h2>
+        <p>O cardápio em si: pratos listados um por linha. A mais fiel ao nome do app.</p>
+      </div>
+    </div>
+    <div class="tamanhos">
+      <figure><img src="opcao-j.png" width="48" height="48" alt=""><figcaption>48</figcaption></figure>
+      <figure><img src="opcao-j.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+      <figure><img src="opcao-j.png" width="16" height="16" alt=""><figcaption>16</figcaption></figure>
+    </div>
+  </article>
+</main>
+
+<p class="rodape">
+  Depois de escolher, os arquivos finais são gerados com
+  <code>python assets/icone/gerar-icone.py --variante d</code> (troque a letra).
+</p>
+</body>
+</html>

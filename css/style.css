@@ -1929,6 +1929,21 @@ body {
     padding-bottom: 14px;
 }
 
+.sidebar-marca {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    min-width: 0;
+}
+
+.sidebar-logo {
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgb(48 52 50 / 12%);
+    flex: 0 0 40px;
+    height: 40px;
+    width: 40px;
+}
+
 .btn-sidebar-toggle,
 .btn-sidebar-expandir {
     align-items: center;
