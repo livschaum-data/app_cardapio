@@ -1,0 +1,545 @@
+/* ==================== NUCLEO DO CARDAPIO ====================
+   Funcoes puras compartilhadas pelo app e pelos testes:
+   datas, normalizacao de textos, armazenamento local e mesclagem
+   de dados entre aparelhos. Este arquivo nao acessa o DOM. */
+
+(function (raiz, fabrica) {
+    'use strict';
+
+    const api = fabrica();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    if (raiz) raiz.NucleoCardapio = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
+
+    const COLECOES_SYNC = [
+        'alimentos',
+        'receitas',
+        'refeicoes',
+        'planejamentos',
+        'historico',
+        'tiposRefeicao',
+        'tiposUso',
+        'categorias',
+        'categoriasRefeicoes',
+        'categoriasAlimentos',
+        'tags',
+    ];
+
+    const GRUPOS_PLANEJAMENTO = ['simplificado', 'adulto', 'bebe'];
+
+    const TIPO_PLANEJAMENTO_NOTA_DIA = 'nota-dia';
+    const TIPO_PLANEJAMENTO_NOTA_SEMANA = 'nota-semana';
+
+    const DIAS_SEMANA = [
+        { chave: 'segunda', nome: 'Segunda', abrev: 'Seg' },
+        { chave: 'terca', nome: 'Terca', abrev: 'Ter', aliases: ['terça'] },
+        { chave: 'quarta', nome: 'Quarta', abrev: 'Qua' },
+        { chave: 'quinta', nome: 'Quinta', abrev: 'Qui' },
+        { chave: 'sexta', nome: 'Sexta', abrev: 'Sex' },
+        { chave: 'sabado', nome: 'Sabado', abrev: 'Sab', aliases: ['sábado'] },
+        { chave: 'domingo', nome: 'Domingo', abrev: 'Dom' },
+    ];
+
+    /* ---------- Texto e normalizacao ---------- */
+
+    function normalizarNomeAlimento(nome) {
+        return String(nome || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function escaparHtml(valor) {
+        return String(valor || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function normalizarCorHex(cor) {
+        const valor = String(cor || '').trim();
+        if (/^#[0-9a-f]{6}$/i.test(valor)) return valor.toLowerCase();
+        if (/^[0-9a-f]{6}$/i.test(valor)) return `#${valor.toLowerCase()}`;
+        return '';
+    }
+
+    function normalizarCoresTiposCategorias(valor, fallback = null) {
+        const colecoes = ['tiposRefeicao', 'tiposUso', 'categorias', 'categoriasRefeicoes', 'categoriasAlimentos'];
+        const resultado = {};
+
+        colecoes.forEach(colecao => {
+            resultado[colecao] = {};
+            const origem = valor?.[colecao] || fallback?.[colecao] || {};
+            Object.keys(origem).forEach(chave => {
+                const cor = normalizarCorHex(origem[chave]);
+                if (chave && cor) {
+                    resultado[colecao][normalizarNomeAlimento(chave)] = cor;
+                }
+            });
+        });
+
+        return resultado;
+    }
+
+    function normalizarListaTextoConfiguravel(lista, valoresRelacionados = []) {
+        const mapa = new Map();
+
+        [...(Array.isArray(lista) ? lista : []), ...(Array.isArray(valoresRelacionados) ? valoresRelacionados : [])]
+            .map(item => String(item || '').trim())
+            .filter(Boolean)
+            .forEach(item => {
+                const chave = normalizarNomeAlimento(item);
+                if (!mapa.has(chave)) mapa.set(chave, item);
+            });
+
+        return Array.from(mapa.values());
+    }
+
+    /* ---------- Datas e semana ---------- */
+
+    function formatarDataChave(data) {
+        const ano = data.getFullYear();
+        const mes = String(data.getMonth() + 1).padStart(2, '0');
+        const dia = String(data.getDate()).padStart(2, '0');
+        return `${ano}-${mes}-${dia}`;
+    }
+
+    function criarDataLocal(dataStr) {
+        return new Date(`${dataStr}T00:00:00`);
+    }
+
+    function obterIndiceSemanaSegunda(data) {
+        return (data.getDay() + 6) % 7;
+    }
+
+    function obterNumeroSemana(data) {
+        const inicioAno = new Date(data.getFullYear(), 0, 1);
+        const inicioPrimeiraSemana = new Date(inicioAno);
+        inicioPrimeiraSemana.setDate(inicioAno.getDate() - obterIndiceSemanaSegunda(inicioAno));
+        const diferencaDias = (Date.UTC(data.getFullYear(), data.getMonth(), data.getDate()) -
+            Date.UTC(inicioPrimeiraSemana.getFullYear(), inicioPrimeiraSemana.getMonth(), inicioPrimeiraSemana.getDate())) / 86400000;
+        return Math.floor(diferencaDias / 7) + 1;
+    }
+
+    function obterInicioSemana(numeroSemana, ano) {
+        const primeiroDiaAno = new Date(ano, 0, 1);
+        const inicio = new Date(primeiroDiaAno);
+        inicio.setDate(primeiroDiaAno.getDate() - obterIndiceSemanaSegunda(primeiroDiaAno) + ((Number(numeroSemana) - 1) * 7));
+        return inicio;
+    }
+
+    function normalizarDiaSemana(dia) {
+        const valor = String(dia || '').toLowerCase();
+        if (valor.startsWith('ter')) return 'terca';
+        if (valor.startsWith('sab') || valor.includes('bado')) return 'sabado';
+        const item = DIAS_SEMANA.find(d => d.chave === valor || d.aliases?.includes(valor));
+        return item?.chave || valor;
+    }
+
+    function obterDataSemanaDia(semana, dia, ano) {
+        const inicio = obterInicioSemana(semana, ano);
+        const indiceDia = DIAS_SEMANA.findIndex(d => d.chave === normalizarDiaSemana(dia));
+        const data = new Date(inicio);
+        data.setDate(inicio.getDate() + Math.max(indiceDia, 0));
+        return data;
+    }
+
+    function normalizarGrupoPlanejamento(grupo) {
+        const id = String(grupo || '').trim().toLowerCase();
+        return GRUPOS_PLANEJAMENTO.includes(id) ? id : 'adulto';
+    }
+
+    /* ---------- Timestamps e sincronizacao ---------- */
+
+    function obterTimestamp(valor) {
+        const data = valor ? new Date(valor) : null;
+        return data && !Number.isNaN(data.getTime()) ? data.getTime() : 0;
+    }
+
+    function normalizarTimestamp(valor) {
+        const timestamp = obterTimestamp(valor);
+        return timestamp ? new Date(timestamp).toISOString() : null;
+    }
+
+    function obterTimestampItem(item) {
+        return Math.max(
+            obterTimestamp(item?.dataAtualizacao),
+            obterTimestamp(item?.atualizadoEm),
+            obterTimestamp(item?.dataCriacao),
+            obterTimestamp(item?.dataUltimo)
+        );
+    }
+
+    function obterTipoItemPlano(plano) {
+        return plano?.itemTipo || 'receita';
+    }
+
+    function planejamentoEhNotaDia(plano) {
+        return obterTipoItemPlano(plano) === TIPO_PLANEJAMENTO_NOTA_DIA;
+    }
+
+    function planejamentoEhNotaSemana(plano) {
+        return obterTipoItemPlano(plano) === TIPO_PLANEJAMENTO_NOTA_SEMANA;
+    }
+
+    function normalizarSyncMeta(meta) {
+        const deletados = {};
+        COLECOES_SYNC.forEach(colecao => {
+            deletados[colecao] = {};
+            const origem = meta?.deletados?.[colecao] || {};
+            Object.keys(origem).forEach(chave => {
+                const timestamp = obterTimestamp(origem[chave]);
+                if (chave && timestamp) {
+                    deletados[colecao][chave] = new Date(timestamp).toISOString();
+                }
+            });
+        });
+
+        return {
+            deletados,
+            coresTiposCategorias: normalizarCoresTiposCategorias(meta?.coresTiposCategorias),
+            configuracoesAtualizadasEm: normalizarTimestamp(meta?.configuracoesAtualizadasEm),
+        };
+    }
+
+    function limparSyncMetaAntigo(meta, agora = Date.now()) {
+        const normalizado = normalizarSyncMeta(meta);
+        const limite = agora - (1000 * 60 * 60 * 24 * 180);
+
+        COLECOES_SYNC.forEach(colecao => {
+            Object.keys(normalizado.deletados[colecao]).forEach(chave => {
+                if (obterTimestamp(normalizado.deletados[colecao][chave]) < limite) {
+                    delete normalizado.deletados[colecao][chave];
+                }
+            });
+        });
+
+        return normalizado;
+    }
+
+    function mesclarSyncMeta(metaLocal, metaRemota) {
+        const local = normalizarSyncMeta(metaLocal);
+        const remoto = normalizarSyncMeta(metaRemota);
+        const resultado = normalizarSyncMeta();
+
+        COLECOES_SYNC.forEach(colecao => {
+            const chaves = new Set([
+                ...Object.keys(local.deletados[colecao] || {}),
+                ...Object.keys(remoto.deletados[colecao] || {}),
+            ]);
+
+            chaves.forEach(chave => {
+                const dataLocal = local.deletados[colecao]?.[chave];
+                const dataRemota = remoto.deletados[colecao]?.[chave];
+                resultado.deletados[colecao][chave] =
+                    obterTimestamp(dataLocal) >= obterTimestamp(dataRemota) ? dataLocal : dataRemota;
+            });
+        });
+
+        return limparSyncMetaAntigo(resultado);
+    }
+
+    function itemFoiExcluido(colecao, chave, item, meta) {
+        const excluidoEm = normalizarSyncMeta(meta).deletados[colecao]?.[chave];
+        if (!excluidoEm) return false;
+        return obterTimestamp(excluidoEm) >= obterTimestampItem(item);
+    }
+
+    function escolherItemMesclado(local, remoto) {
+        if (!local) return remoto;
+        if (!remoto) return local;
+
+        const timestampLocal = obterTimestampItem(local);
+        const timestampRemoto = obterTimestampItem(remoto);
+
+        if (timestampRemoto > timestampLocal) {
+            return { ...local, ...remoto };
+        }
+
+        return { ...remoto, ...local };
+    }
+
+    function mesclarListaPorChave(listaLocal, listaRemota, obterChave, colecao, meta) {
+        const mapa = new Map();
+
+        [...(Array.isArray(listaRemota) ? listaRemota : []), ...(Array.isArray(listaLocal) ? listaLocal : [])]
+            .filter(Boolean)
+            .forEach(item => {
+                const chave = obterChave(item);
+                if (!chave) return;
+                mapa.set(chave, escolherItemMesclado(mapa.get(chave), item));
+            });
+
+        return Array.from(mapa.entries())
+            .filter(([chave, item]) => !itemFoiExcluido(colecao, chave, item, meta))
+            .map(([, item]) => item);
+    }
+
+    function mesclarListaTexto(listaLocal, listaRemota, colecao, meta, preferirLocal = true) {
+        const mapa = new Map();
+        const deletados = normalizarSyncMeta(meta).deletados[colecao] || {};
+        const listas = preferirLocal
+            ? [listaLocal, listaRemota]
+            : [listaRemota, listaLocal];
+
+        listas.flatMap(lista => Array.isArray(lista) ? lista : [])
+            .map(item => String(item || '').trim())
+            .filter(Boolean)
+            .forEach(item => {
+                const chave = normalizarNomeAlimento(item);
+                if (deletados[chave]) return;
+                if (!mapa.has(chave)) mapa.set(chave, item);
+            });
+
+        return Array.from(mapa.values());
+    }
+
+    function obterTimestampConfiguracoesDados(dados) {
+        return obterTimestamp(
+            dados?.configuracoesAtualizadasEm ||
+            dados?.syncMeta?.configuracoesAtualizadasEm ||
+            dados?.atualizadoEm
+        );
+    }
+
+    function mesclarCoresTiposCategorias(local, remoto, localMaisRecente = false) {
+        const base = normalizarCoresTiposCategorias(localMaisRecente ? remoto : local);
+        const preferencial = normalizarCoresTiposCategorias(localMaisRecente ? local : remoto);
+        const resultado = normalizarCoresTiposCategorias(base);
+
+        Object.keys(preferencial).forEach(colecao => {
+            resultado[colecao] = {
+                ...(resultado[colecao] || {}),
+                ...preferencial[colecao],
+            };
+        });
+
+        return resultado;
+    }
+
+    function chaveAlimento(alimento) {
+        return alimento?.id || `nome:${normalizarNomeAlimento(alimento?.nome)}`;
+    }
+
+    function chaveReceita(receita) {
+        return receita?.id || `nome:${normalizarNomeAlimento(receita?.nome)}`;
+    }
+
+    function chaveRefeicao(refeicao) {
+        return refeicao?.id || `nome:${normalizarNomeAlimento(refeicao?.nome)}`;
+    }
+
+    function chavePlanejamento(plano) {
+        if (planejamentoEhNotaDia(plano)) {
+            return ['nota-dia', plano?.data || ''].join('|');
+        }
+
+        if (planejamentoEhNotaSemana(plano)) {
+            return ['nota-semana', plano?.data || ''].join('|');
+        }
+
+        return plano?.id || [
+            normalizarGrupoPlanejamento(plano?.grupo),
+            plano?.data || '',
+            plano?.semana || '',
+            plano?.dia || '',
+            plano?.refeicao || '',
+            plano?.itemTipo || (plano?.receitaId ? 'receita' : ''),
+            plano?.itemId || plano?.receitaId || '',
+        ].join('|');
+    }
+
+    function chaveHistorico(item) {
+        return item?.id || [
+            item?.itemTipo || (item?.receitaId ? 'receita' : ''),
+            item?.itemId || item?.receitaId || '',
+        ].join('|');
+    }
+
+    function aplicarExclusoesRelacionadas(dados) {
+        const meta = normalizarSyncMeta(dados.syncMeta);
+        const categoriaExcluida = nome => Boolean(meta.deletados.categorias[normalizarNomeAlimento(nome)]);
+        const categoriaRefeicaoExcluida = nome => Boolean(meta.deletados.categoriasRefeicoes[normalizarNomeAlimento(nome)]);
+        const categoriaAlimentoExcluida = nome => Boolean(meta.deletados.categoriasAlimentos[normalizarNomeAlimento(nome)]);
+        const tagExcluida = nome => Boolean(meta.deletados.tags[normalizarNomeAlimento(nome)]);
+
+        dados.receitas = (dados.receitas || []).map(receita => ({
+            ...receita,
+            categoria: receita.categoria && categoriaExcluida(receita.categoria) ? '' : receita.categoria,
+            tags: Array.isArray(receita.tags) ? receita.tags.filter(tag => !tagExcluida(tag)) : receita.tags,
+        }));
+        dados.refeicoes = (dados.refeicoes || []).map(refeicao => ({
+            ...refeicao,
+            categoria: refeicao.categoria && categoriaRefeicaoExcluida(refeicao.categoria) ? '' : refeicao.categoria,
+            tags: Array.isArray(refeicao.tags) ? refeicao.tags.filter(tag => !tagExcluida(tag)) : refeicao.tags,
+        }));
+        dados.alimentos = (dados.alimentos || []).map(alimento => ({
+            ...alimento,
+            categoria: alimento.categoria && categoriaAlimentoExcluida(alimento.categoria) ? '' : alimento.categoria,
+            tags: Array.isArray(alimento.tags) ? alimento.tags.filter(tag => !tagExcluida(tag)) : alimento.tags,
+        }));
+
+        return dados;
+    }
+
+    function mesclarDadosCardapio(dadosLocais, dadosRemotos) {
+        const local = dadosLocais || {};
+        const remoto = dadosRemotos || {};
+        const atualizadoLocal = obterTimestamp(local.atualizadoEm);
+        const atualizadoRemoto = obterTimestamp(remoto.atualizadoEm);
+        const configuracoesLocal = obterTimestampConfiguracoesDados(local);
+        const configuracoesRemotas = obterTimestampConfiguracoesDados(remoto);
+        const preferirConfiguracoesLocais = configuracoesLocal >= configuracoesRemotas;
+        const localSemHistorico = !atualizadoLocal && atualizadoRemoto;
+        const syncMeta = mesclarSyncMeta(local.syncMeta, remoto.syncMeta);
+        const dados = {
+            alimentos: mesclarListaPorChave(local.alimentos, remoto.alimentos, chaveAlimento, 'alimentos', syncMeta),
+            receitas: mesclarListaPorChave(local.receitas, remoto.receitas, chaveReceita, 'receitas', syncMeta),
+            refeicoes: mesclarListaPorChave(local.refeicoes, remoto.refeicoes, chaveRefeicao, 'refeicoes', syncMeta),
+            planejamentos: mesclarListaPorChave(local.planejamentos, remoto.planejamentos, chavePlanejamento, 'planejamentos', syncMeta),
+            historico: mesclarListaPorChave(local.historico, remoto.historico, chaveHistorico, 'historico', syncMeta),
+            tiposRefeicao: mesclarListaTexto(localSemHistorico ? [] : local.tiposRefeicao, remoto.tiposRefeicao, 'tiposRefeicao', syncMeta, preferirConfiguracoesLocais),
+            tiposUso: mesclarListaTexto(localSemHistorico ? [] : local.tiposUso, remoto.tiposUso, 'tiposUso', syncMeta, preferirConfiguracoesLocais),
+            categorias: mesclarListaTexto(localSemHistorico ? [] : local.categorias, remoto.categorias, 'categorias', syncMeta, preferirConfiguracoesLocais),
+            categoriasRefeicoes: mesclarListaTexto(localSemHistorico ? [] : local.categoriasRefeicoes, remoto.categoriasRefeicoes, 'categoriasRefeicoes', syncMeta, preferirConfiguracoesLocais),
+            categoriasAlimentos: mesclarListaTexto(localSemHistorico ? [] : local.categoriasAlimentos, remoto.categoriasAlimentos, 'categoriasAlimentos', syncMeta, preferirConfiguracoesLocais),
+            coresTiposCategorias: mesclarCoresTiposCategorias(
+                local.coresTiposCategorias || local.syncMeta?.coresTiposCategorias,
+                remoto.coresTiposCategorias || remoto.syncMeta?.coresTiposCategorias,
+                preferirConfiguracoesLocais
+            ),
+            tags: mesclarListaTexto(localSemHistorico ? [] : local.tags, remoto.tags, 'tags', syncMeta),
+            atualizadoEm: atualizadoLocal > atualizadoRemoto ? local.atualizadoEm : remoto.atualizadoEm,
+            configuracoesAtualizadasEm: configuracoesLocal > configuracoesRemotas
+                ? (local.configuracoesAtualizadasEm || local.syncMeta?.configuracoesAtualizadasEm)
+                : (remoto.configuracoesAtualizadasEm || remoto.syncMeta?.configuracoesAtualizadasEm),
+            syncMeta,
+        };
+
+        return aplicarExclusoesRelacionadas(dados);
+    }
+
+    /* ---------- Armazenamento local ---------- */
+
+    const CHAVES_ARMAZENAMENTO = {
+        alimentos: 'cardapio_alimentos',
+        receitas: 'cardapio_receitas',
+        refeicoes: 'cardapio_refeicoes',
+        planejamentos: 'cardapio_planejamentos',
+        historico: 'cardapio_historico',
+        tiposRefeicao: 'cardapio_tipos',
+        tiposUso: 'cardapio_tipos_uso',
+        categorias: 'cardapio_categorias',
+        categoriasRefeicoes: 'cardapio_categorias_refeicoes',
+        categoriasAlimentos: 'cardapio_categorias_alimentos',
+        coresTiposCategorias: 'cardapio_cores_tipos_categorias',
+        tags: 'cardapio_tags',
+        syncMeta: 'cardapio_sync_meta',
+        configuracoesAtualizadasEm: 'cardapio_configuracoes_atualizadas_em',
+        atualizadoEm: 'cardapio_atualizado_em',
+    };
+
+    function lerJSONArmazenado(armazenamento, chave, fallback) {
+        const valor = armazenamento.getItem(chave);
+        if (!valor) return fallback;
+
+        try {
+            return JSON.parse(valor);
+        } catch (error) {
+            console.error(`Dado local invalido em ${chave}. Usando valor seguro.`, error);
+            return fallback;
+        }
+    }
+
+    function carregarDadosLocais(armazenamento, padroes = {}) {
+        return {
+            alimentos: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.alimentos, []),
+            receitas: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.receitas, []),
+            refeicoes: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.refeicoes, []),
+            planejamentos: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.planejamentos, []),
+            historico: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.historico, []),
+            tiposRefeicao: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.tiposRefeicao, padroes.tiposRefeicao),
+            tiposUso: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.tiposUso, padroes.tiposUso),
+            categorias: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.categorias, padroes.categorias),
+            categoriasRefeicoes: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.categoriasRefeicoes, padroes.categoriasRefeicoes),
+            categoriasAlimentos: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.categoriasAlimentos, padroes.categoriasAlimentos),
+            coresTiposCategorias: normalizarCoresTiposCategorias(
+                lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.coresTiposCategorias, null),
+                padroes.coresTiposCategorias
+            ),
+            configuracoesAtualizadasEm: armazenamento.getItem(CHAVES_ARMAZENAMENTO.configuracoesAtualizadasEm) || null,
+            tags: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.tags, padroes.tags),
+            atualizadoEm: armazenamento.getItem(CHAVES_ARMAZENAMENTO.atualizadoEm) || null,
+            syncMeta: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.syncMeta, padroes.syncMeta),
+        };
+    }
+
+    function salvarDadosLocais(armazenamento, dados = {}) {
+        Object.entries(CHAVES_ARMAZENAMENTO).forEach(([propriedade, chave]) => {
+            if (propriedade === 'configuracoesAtualizadasEm' || propriedade === 'atualizadoEm') return;
+
+            const valor = propriedade === 'syncMeta'
+                ? (dados.syncMeta || normalizarSyncMeta())
+                : propriedade === 'coresTiposCategorias'
+                    ? (dados.coresTiposCategorias || {})
+                    : (dados[propriedade] || []);
+
+            armazenamento.setItem(chave, JSON.stringify(valor));
+        });
+
+        armazenamento.setItem(
+            CHAVES_ARMAZENAMENTO.configuracoesAtualizadasEm,
+            dados.configuracoesAtualizadasEm || ''
+        );
+
+        if (dados.atualizadoEm) {
+            armazenamento.setItem(CHAVES_ARMAZENAMENTO.atualizadoEm, dados.atualizadoEm);
+        }
+    }
+
+    return {
+        COLECOES_SYNC,
+        DIAS_SEMANA,
+        CHAVES_ARMAZENAMENTO,
+        normalizarNomeAlimento,
+        escaparHtml,
+        normalizarCorHex,
+        normalizarCoresTiposCategorias,
+        normalizarListaTextoConfiguravel,
+        formatarDataChave,
+        criarDataLocal,
+        obterIndiceSemanaSegunda,
+        obterNumeroSemana,
+        obterInicioSemana,
+        normalizarDiaSemana,
+        obterDataSemanaDia,
+        normalizarGrupoPlanejamento,
+        obterTimestamp,
+        normalizarTimestamp,
+        obterTimestampItem,
+        normalizarSyncMeta,
+        limparSyncMetaAntigo,
+        mesclarSyncMeta,
+        itemFoiExcluido,
+        escolherItemMesclado,
+        mesclarListaPorChave,
+        mesclarListaTexto,
+        obterTimestampConfiguracoesDados,
+        mesclarCoresTiposCategorias,
+        chaveAlimento,
+        chaveReceita,
+        chaveRefeicao,
+        chavePlanejamento,
+        chaveHistorico,
+        aplicarExclusoesRelacionadas,
+        mesclarDadosCardapio,
+        lerJSONArmazenado,
+        carregarDadosLocais,
+        salvarDadosLocais,
+    };
+});

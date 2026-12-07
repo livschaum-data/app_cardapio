@@ -1,6 +1,42 @@
 /* ==================== OBJETO PRINCIPAL DA APP ====================
    Centraliza todo o estado da aplicacao */
 
+// Datas, normalizacao, armazenamento e mesclagem vivem em um modulo puro
+// (js/nucleo-cardapio.js) para poderem ser testados sem o navegador.
+const {
+    COLECOES_SYNC,
+    DIAS_SEMANA,
+    normalizarNomeAlimento,
+    escaparHtml,
+    normalizarCorHex,
+    normalizarCoresTiposCategorias,
+    normalizarListaTextoConfiguravel,
+    formatarDataChave,
+    criarDataLocal,
+    obterIndiceSemanaSegunda,
+    obterNumeroSemana,
+    normalizarDiaSemana,
+    normalizarGrupoPlanejamento,
+    obterTimestamp,
+    obterTimestampItem,
+    normalizarSyncMeta,
+    limparSyncMetaAntigo,
+    mesclarSyncMeta,
+    itemFoiExcluido,
+    escolherItemMesclado,
+    mesclarListaPorChave,
+    mesclarListaTexto,
+    obterTimestampConfiguracoesDados,
+    mesclarCoresTiposCategorias,
+    chaveAlimento,
+    chaveReceita,
+    chaveRefeicao,
+    chavePlanejamento,
+    chaveHistorico,
+    mesclarDadosCardapio,
+    aplicarExclusoesRelacionadas,
+} = window.NucleoCardapio;
+
 const app = {
     // Array de alimentos
     alimentos: [],
@@ -167,57 +203,6 @@ function configurarEventosFormularios() {
 
 /* ==================== ARMAZENAMENTO ====================
    Salvar e carregar dados do localStorage */
-
-function salvarDadosLegado() {
-    marcarDadosAlterados();
-    localStorage.setItem('cardapio_alimentos', JSON.stringify(app.alimentos));
-    localStorage.setItem('cardapio_receitas', JSON.stringify(app.receitas));
-    localStorage.setItem('cardapio_refeicoes', JSON.stringify(app.refeicoes));
-    localStorage.setItem('cardapio_planejamentos', JSON.stringify(app.planejamentos));
-    localStorage.setItem('cardapio_historico', JSON.stringify(app.historico));
-    localStorage.setItem('cardapio_tipos', JSON.stringify(app.tiposRefeicao));
-    localStorage.setItem('cardapio_tipos_uso', JSON.stringify(app.tiposUso));
-    localStorage.setItem('cardapio_categorias', JSON.stringify(app.categorias));
-    localStorage.setItem('cardapio_categorias_refeicoes', JSON.stringify(app.categoriasRefeicoes));
-    localStorage.setItem('cardapio_categorias_alimentos', JSON.stringify(app.categoriasAlimentos));
-    localStorage.setItem('cardapio_cores_tipos_categorias', JSON.stringify(app.coresTiposCategorias));
-    localStorage.setItem('cardapio_configuracoes_atualizadas_em', app.configuracoesAtualizadasEm || app.atualizadoEm || '');
-    localStorage.setItem('cardapio_tags', JSON.stringify(app.tags));
-    localStorage.setItem('cardapio_sync_meta', JSON.stringify(obterSyncMetaAtual()));
-    localStorage.setItem('cardapio_atualizado_em', app.atualizadoEm);
-    console.log('Dados salvos!');
-}
-
-function lerJSONLocal(chave, fallback) {
-    const valor = localStorage.getItem(chave);
-    if (!valor) return fallback;
-
-    try {
-        return JSON.parse(valor);
-    } catch (error) {
-        console.error(`Dado local invalido em ${chave}. Usando valor seguro.`, error);
-        return fallback;
-    }
-}
-
-function carregarDadosLegado() {
-    app.alimentos = lerJSONLocal('cardapio_alimentos', []);
-    app.receitas = lerJSONLocal('cardapio_receitas', []);
-    app.refeicoes = lerJSONLocal('cardapio_refeicoes', []);
-    app.planejamentos = lerJSONLocal('cardapio_planejamentos', []);
-    app.historico = lerJSONLocal('cardapio_historico', []);
-    app.tiposRefeicao = lerJSONLocal('cardapio_tipos', app.tiposRefeicao);
-    app.tiposUso = lerJSONLocal('cardapio_tipos_uso', app.tiposUso);
-    app.categorias = lerJSONLocal('cardapio_categorias', app.categorias);
-    app.categoriasRefeicoes = lerJSONLocal('cardapio_categorias_refeicoes', app.categoriasRefeicoes);
-    app.categoriasAlimentos = lerJSONLocal('cardapio_categorias_alimentos', app.categoriasAlimentos);
-    app.coresTiposCategorias = normalizarCoresTiposCategorias(lerJSONLocal('cardapio_cores_tipos_categorias', null), app.coresTiposCategorias);
-    app.configuracoesAtualizadasEm = localStorage.getItem('cardapio_configuracoes_atualizadas_em') || app.configuracoesAtualizadasEm;
-    app.tags = lerJSONLocal('cardapio_tags', app.tags);
-    app.syncMeta = lerJSONLocal('cardapio_sync_meta', app.syncMeta);
-    app.atualizadoEm = localStorage.getItem('cardapio_atualizado_em') || app.atualizadoEm;
-    console.log('Dados carregados!');
-}
 
 /* ==================== NAVEGACAO: TROCAR VISAO ====================
    Mostrar/esconder visoes principais */
@@ -896,16 +881,6 @@ function alternarSidebar() {
     atualizarBotoesSidebar(sidebarOculta);
 }
 
-function obterTimestamp(valor) {
-    const data = valor ? new Date(valor) : null;
-    return data && !Number.isNaN(data.getTime()) ? data.getTime() : 0;
-}
-
-function normalizarTimestamp(valor) {
-    const timestamp = obterTimestamp(valor);
-    return timestamp ? new Date(timestamp).toISOString() : null;
-}
-
 function dadosLocaisMaisRecentesQueNuvem(dadosRemotos) {
     const local = obterTimestamp(app.atualizadoEm);
     const remoto = obterTimestamp(dadosRemotos?.atualizadoEm);
@@ -936,83 +911,12 @@ function obterSnapshotDadosApp() {
     };
 }
 
-const COLECOES_SYNC = [
-    'alimentos',
-    'receitas',
-    'refeicoes',
-    'planejamentos',
-    'historico',
-    'tiposRefeicao',
-    'tiposUso',
-    'categorias',
-    'categoriasRefeicoes',
-    'categoriasAlimentos',
-    'tags',
-];
-
-function normalizarSyncMeta(meta) {
-    const deletados = {};
-    COLECOES_SYNC.forEach(colecao => {
-        deletados[colecao] = {};
-        const origem = meta?.deletados?.[colecao] || {};
-        Object.keys(origem).forEach(chave => {
-            const timestamp = obterTimestamp(origem[chave]);
-            if (chave && timestamp) {
-                deletados[colecao][chave] = new Date(timestamp).toISOString();
-            }
-        });
-    });
-
-    return {
-        deletados,
-        coresTiposCategorias: normalizarCoresTiposCategorias(meta?.coresTiposCategorias),
-        configuracoesAtualizadasEm: normalizarTimestamp(meta?.configuracoesAtualizadasEm),
-    };
-}
-
 function obterSyncMetaAtual() {
     const meta = normalizarSyncMeta(app.syncMeta);
     meta.coresTiposCategorias = normalizarCoresTiposCategorias(app.coresTiposCategorias, meta.coresTiposCategorias);
     meta.configuracoesAtualizadasEm = app.configuracoesAtualizadasEm || meta.configuracoesAtualizadasEm || app.atualizadoEm || null;
     app.syncMeta = meta;
     return meta;
-}
-
-function mesclarSyncMeta(metaLocal, metaRemota) {
-    const local = normalizarSyncMeta(metaLocal);
-    const remoto = normalizarSyncMeta(metaRemota);
-    const resultado = normalizarSyncMeta();
-
-    COLECOES_SYNC.forEach(colecao => {
-        const chaves = new Set([
-            ...Object.keys(local.deletados[colecao] || {}),
-            ...Object.keys(remoto.deletados[colecao] || {}),
-        ]);
-
-        chaves.forEach(chave => {
-            const dataLocal = local.deletados[colecao]?.[chave];
-            const dataRemota = remoto.deletados[colecao]?.[chave];
-            resultado.deletados[colecao][chave] =
-                obterTimestamp(dataLocal) >= obterTimestamp(dataRemota) ? dataLocal : dataRemota;
-        });
-    });
-
-    return limparSyncMetaAntigo(resultado);
-}
-
-function limparSyncMetaAntigo(meta) {
-    const normalizado = normalizarSyncMeta(meta);
-    const limite = Date.now() - (1000 * 60 * 60 * 24 * 180);
-
-    COLECOES_SYNC.forEach(colecao => {
-        Object.keys(normalizado.deletados[colecao]).forEach(chave => {
-            if (obterTimestamp(normalizado.deletados[colecao][chave]) < limite) {
-                delete normalizado.deletados[colecao][chave];
-            }
-        });
-    });
-
-    return normalizado;
 }
 
 function registrarExclusao(colecao, chave, data = new Date().toISOString()) {
@@ -1025,237 +929,6 @@ function removerExclusao(colecao, chave) {
     if (!colecao || !chave) return;
     app.syncMeta = normalizarSyncMeta(app.syncMeta);
     delete app.syncMeta.deletados[colecao][String(chave)];
-}
-
-function itemFoiExcluido(colecao, chave, item, meta) {
-    const excluidoEm = normalizarSyncMeta(meta).deletados[colecao]?.[chave];
-    if (!excluidoEm) return false;
-    return obterTimestamp(excluidoEm) >= obterTimestampItem(item);
-}
-
-function obterTimestampItem(item) {
-    return Math.max(
-        obterTimestamp(item?.dataAtualizacao),
-        obterTimestamp(item?.atualizadoEm),
-        obterTimestamp(item?.dataCriacao),
-        obterTimestamp(item?.dataUltimo)
-    );
-}
-
-function escolherItemMesclado(local, remoto) {
-    if (!local) return remoto;
-    if (!remoto) return local;
-
-    const timestampLocal = obterTimestampItem(local);
-    const timestampRemoto = obterTimestampItem(remoto);
-
-    if (timestampRemoto > timestampLocal) {
-        return { ...local, ...remoto };
-    }
-
-    return { ...remoto, ...local };
-}
-
-function mesclarListaPorChave(listaLocal, listaRemota, obterChave, colecao, meta) {
-    const mapa = new Map();
-
-    [...(Array.isArray(listaRemota) ? listaRemota : []), ...(Array.isArray(listaLocal) ? listaLocal : [])]
-        .filter(Boolean)
-        .forEach(item => {
-            const chave = obterChave(item);
-            if (!chave) return;
-            mapa.set(chave, escolherItemMesclado(mapa.get(chave), item));
-        });
-
-    return Array.from(mapa.entries())
-        .filter(([chave, item]) => !itemFoiExcluido(colecao, chave, item, meta))
-        .map(([, item]) => item);
-}
-
-function mesclarListaTexto(listaLocal, listaRemota, colecao, meta, preferirLocal = true) {
-    const mapa = new Map();
-    const deletados = normalizarSyncMeta(meta).deletados[colecao] || {};
-    const listas = preferirLocal
-        ? [listaLocal, listaRemota]
-        : [listaRemota, listaLocal];
-
-    listas.flatMap(lista => Array.isArray(lista) ? lista : [])
-        .map(item => String(item || '').trim())
-        .filter(Boolean)
-        .forEach(item => {
-            const chave = normalizarNomeAlimento(item);
-            if (deletados[chave]) return;
-            if (!mapa.has(chave)) mapa.set(chave, item);
-        });
-
-    return Array.from(mapa.values());
-}
-
-function obterTimestampConfiguracoesDados(dados) {
-    return obterTimestamp(
-        dados?.configuracoesAtualizadasEm ||
-        dados?.syncMeta?.configuracoesAtualizadasEm ||
-        dados?.atualizadoEm
-    );
-}
-
-function normalizarCoresTiposCategorias(valor, fallback = null) {
-    const colecoes = ['tiposRefeicao', 'tiposUso', 'categorias', 'categoriasRefeicoes', 'categoriasAlimentos'];
-    const resultado = {};
-
-    colecoes.forEach(colecao => {
-        resultado[colecao] = {};
-        const origem = valor?.[colecao] || fallback?.[colecao] || {};
-        Object.keys(origem).forEach(chave => {
-            const cor = normalizarCorHex(origem[chave]);
-            if (chave && cor) {
-                resultado[colecao][normalizarNomeAlimento(chave)] = cor;
-            }
-        });
-    });
-
-    return resultado;
-}
-
-function normalizarListaTextoConfiguravel(lista, valoresRelacionados = []) {
-    const mapa = new Map();
-
-    [...(Array.isArray(lista) ? lista : []), ...(Array.isArray(valoresRelacionados) ? valoresRelacionados : [])]
-        .map(item => String(item || '').trim())
-        .filter(Boolean)
-        .forEach(item => {
-            const chave = normalizarNomeAlimento(item);
-            if (!mapa.has(chave)) mapa.set(chave, item);
-        });
-
-    return Array.from(mapa.values());
-}
-
-function normalizarCorHex(cor) {
-    const valor = String(cor || '').trim();
-    if (/^#[0-9a-f]{6}$/i.test(valor)) return valor.toLowerCase();
-    if (/^[0-9a-f]{6}$/i.test(valor)) return `#${valor.toLowerCase()}`;
-    return '';
-}
-
-function mesclarCoresTiposCategorias(local, remoto, localMaisRecente = false) {
-    const base = normalizarCoresTiposCategorias(localMaisRecente ? remoto : local);
-    const preferencial = normalizarCoresTiposCategorias(localMaisRecente ? local : remoto);
-    const resultado = normalizarCoresTiposCategorias(base);
-
-    Object.keys(preferencial).forEach(colecao => {
-        resultado[colecao] = {
-            ...(resultado[colecao] || {}),
-            ...preferencial[colecao],
-        };
-    });
-
-    return resultado;
-}
-
-function chaveAlimento(alimento) {
-    return alimento?.id || `nome:${normalizarNomeAlimento(alimento?.nome)}`;
-}
-
-function chaveReceita(receita) {
-    return receita?.id || `nome:${normalizarNomeAlimento(receita?.nome)}`;
-}
-
-function chaveRefeicao(refeicao) {
-    return refeicao?.id || `nome:${normalizarNomeAlimento(refeicao?.nome)}`;
-}
-
-function chavePlanejamento(plano) {
-    if (planejamentoEhNotaDia(plano)) {
-        return [
-            'nota-dia',
-            plano?.data || '',
-        ].join('|');
-    }
-
-    if (planejamentoEhNotaSemana(plano)) {
-        return ['nota-semana', plano?.data || ''].join('|');
-    }
-
-    return plano?.id || [
-        normalizarGrupoPlanejamento(plano?.grupo),
-        plano?.data || '',
-        plano?.semana || '',
-        plano?.dia || '',
-        plano?.refeicao || '',
-        plano?.itemTipo || (plano?.receitaId ? 'receita' : ''),
-        plano?.itemId || plano?.receitaId || '',
-    ].join('|');
-}
-
-function chaveHistorico(item) {
-    return item?.id || [
-        item?.itemTipo || (item?.receitaId ? 'receita' : ''),
-        item?.itemId || item?.receitaId || '',
-    ].join('|');
-}
-
-function mesclarDadosCardapio(dadosLocais, dadosRemotos) {
-    const local = dadosLocais || {};
-    const remoto = dadosRemotos || {};
-    const atualizadoLocal = obterTimestamp(local.atualizadoEm);
-    const atualizadoRemoto = obterTimestamp(remoto.atualizadoEm);
-    const configuracoesLocal = obterTimestampConfiguracoesDados(local);
-    const configuracoesRemotas = obterTimestampConfiguracoesDados(remoto);
-    const preferirConfiguracoesLocais = configuracoesLocal >= configuracoesRemotas;
-    const localSemHistorico = !atualizadoLocal && atualizadoRemoto;
-    const syncMeta = mesclarSyncMeta(local.syncMeta, remoto.syncMeta);
-    const dados = {
-        alimentos: mesclarListaPorChave(local.alimentos, remoto.alimentos, chaveAlimento, 'alimentos', syncMeta),
-        receitas: mesclarListaPorChave(local.receitas, remoto.receitas, chaveReceita, 'receitas', syncMeta),
-        refeicoes: mesclarListaPorChave(local.refeicoes, remoto.refeicoes, chaveRefeicao, 'refeicoes', syncMeta),
-        planejamentos: mesclarListaPorChave(local.planejamentos, remoto.planejamentos, chavePlanejamento, 'planejamentos', syncMeta),
-        historico: mesclarListaPorChave(local.historico, remoto.historico, chaveHistorico, 'historico', syncMeta),
-        tiposRefeicao: mesclarListaTexto(localSemHistorico ? [] : local.tiposRefeicao, remoto.tiposRefeicao, 'tiposRefeicao', syncMeta, preferirConfiguracoesLocais),
-        tiposUso: mesclarListaTexto(localSemHistorico ? [] : local.tiposUso, remoto.tiposUso, 'tiposUso', syncMeta, preferirConfiguracoesLocais),
-        categorias: mesclarListaTexto(localSemHistorico ? [] : local.categorias, remoto.categorias, 'categorias', syncMeta, preferirConfiguracoesLocais),
-        categoriasRefeicoes: mesclarListaTexto(localSemHistorico ? [] : local.categoriasRefeicoes, remoto.categoriasRefeicoes, 'categoriasRefeicoes', syncMeta, preferirConfiguracoesLocais),
-        categoriasAlimentos: mesclarListaTexto(localSemHistorico ? [] : local.categoriasAlimentos, remoto.categoriasAlimentos, 'categoriasAlimentos', syncMeta, preferirConfiguracoesLocais),
-        coresTiposCategorias: mesclarCoresTiposCategorias(
-            local.coresTiposCategorias || local.syncMeta?.coresTiposCategorias,
-            remoto.coresTiposCategorias || remoto.syncMeta?.coresTiposCategorias,
-            preferirConfiguracoesLocais
-        ),
-        tags: mesclarListaTexto(localSemHistorico ? [] : local.tags, remoto.tags, 'tags', syncMeta),
-        atualizadoEm: atualizadoLocal > atualizadoRemoto ? local.atualizadoEm : remoto.atualizadoEm,
-        configuracoesAtualizadasEm: configuracoesLocal > configuracoesRemotas
-            ? (local.configuracoesAtualizadasEm || local.syncMeta?.configuracoesAtualizadasEm)
-            : (remoto.configuracoesAtualizadasEm || remoto.syncMeta?.configuracoesAtualizadasEm),
-        syncMeta,
-    };
-
-    return aplicarExclusoesRelacionadas(dados);
-}
-
-function aplicarExclusoesRelacionadas(dados) {
-    const meta = normalizarSyncMeta(dados.syncMeta);
-    const categoriaExcluida = nome => Boolean(meta.deletados.categorias[normalizarNomeAlimento(nome)]);
-    const categoriaRefeicaoExcluida = nome => Boolean(meta.deletados.categoriasRefeicoes[normalizarNomeAlimento(nome)]);
-    const categoriaAlimentoExcluida = nome => Boolean(meta.deletados.categoriasAlimentos[normalizarNomeAlimento(nome)]);
-    const tagExcluida = nome => Boolean(meta.deletados.tags[normalizarNomeAlimento(nome)]);
-
-    dados.receitas = (dados.receitas || []).map(receita => ({
-        ...receita,
-        categoria: receita.categoria && categoriaExcluida(receita.categoria) ? '' : receita.categoria,
-        tags: Array.isArray(receita.tags) ? receita.tags.filter(tag => !tagExcluida(tag)) : receita.tags,
-    }));
-    dados.refeicoes = (dados.refeicoes || []).map(refeicao => ({
-        ...refeicao,
-        categoria: refeicao.categoria && categoriaRefeicaoExcluida(refeicao.categoria) ? '' : refeicao.categoria,
-        tags: Array.isArray(refeicao.tags) ? refeicao.tags.filter(tag => !tagExcluida(tag)) : refeicao.tags,
-    }));
-    dados.alimentos = (dados.alimentos || []).map(alimento => ({
-        ...alimento,
-        categoria: alimento.categoria && categoriaAlimentoExcluida(alimento.categoria) ? '' : alimento.categoria,
-        tags: Array.isArray(alimento.tags) ? alimento.tags.filter(tag => !tagExcluida(tag)) : alimento.tags,
-    }));
-
-    return dados;
 }
 
 async function enviarDadosSupabase({ silencioso = false, mesclarAntes = false } = {}) {
@@ -1454,24 +1127,6 @@ function normalizarEncodingApp() {
     });
 
     return antes !== depois;
-}
-
-function normalizarNomeAlimento(nome) {
-    return String(nome || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
-function escaparHtml(valor) {
-    return String(valor || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
 }
 
 function chaveCategoria(valor) {
@@ -1879,46 +1534,27 @@ function decodificarWindows1252ComoUtf8(texto) {
 }
 
 function carregarDadosLocais() {
-    return {
-        alimentos: lerJSONLocal('cardapio_alimentos', []),
-        receitas: lerJSONLocal('cardapio_receitas', []),
-        refeicoes: lerJSONLocal('cardapio_refeicoes', []),
-        planejamentos: lerJSONLocal('cardapio_planejamentos', []),
-        historico: lerJSONLocal('cardapio_historico', []),
-        tiposRefeicao: lerJSONLocal('cardapio_tipos', app.tiposRefeicao),
-        tiposUso: lerJSONLocal('cardapio_tipos_uso', app.tiposUso),
-        categorias: lerJSONLocal('cardapio_categorias', app.categorias),
-        categoriasRefeicoes: lerJSONLocal('cardapio_categorias_refeicoes', app.categoriasRefeicoes),
-        categoriasAlimentos: lerJSONLocal('cardapio_categorias_alimentos', app.categoriasAlimentos),
-        coresTiposCategorias: normalizarCoresTiposCategorias(
-            lerJSONLocal('cardapio_cores_tipos_categorias', null),
-            app.coresTiposCategorias
-        ),
-        configuracoesAtualizadasEm: localStorage.getItem('cardapio_configuracoes_atualizadas_em') || null,
-        tags: lerJSONLocal('cardapio_tags', app.tags),
-        atualizadoEm: localStorage.getItem('cardapio_atualizado_em') || null,
-        syncMeta: lerJSONLocal('cardapio_sync_meta', app.syncMeta),
-    };
+    return window.NucleoCardapio.carregarDadosLocais(localStorage, app);
 }
 
 function salvarDadosLocais() {
-    localStorage.setItem('cardapio_alimentos', JSON.stringify(app.alimentos));
-    localStorage.setItem('cardapio_receitas', JSON.stringify(app.receitas));
-    localStorage.setItem('cardapio_refeicoes', JSON.stringify(app.refeicoes));
-    localStorage.setItem('cardapio_planejamentos', JSON.stringify(app.planejamentos));
-    localStorage.setItem('cardapio_historico', JSON.stringify(app.historico));
-    localStorage.setItem('cardapio_tipos', JSON.stringify(app.tiposRefeicao));
-    localStorage.setItem('cardapio_tipos_uso', JSON.stringify(app.tiposUso));
-    localStorage.setItem('cardapio_categorias', JSON.stringify(app.categorias));
-    localStorage.setItem('cardapio_categorias_refeicoes', JSON.stringify(app.categoriasRefeicoes));
-    localStorage.setItem('cardapio_categorias_alimentos', JSON.stringify(app.categoriasAlimentos));
-    localStorage.setItem('cardapio_cores_tipos_categorias', JSON.stringify(app.coresTiposCategorias));
-    localStorage.setItem('cardapio_configuracoes_atualizadas_em', app.configuracoesAtualizadasEm || '');
-    localStorage.setItem('cardapio_tags', JSON.stringify(app.tags));
-    localStorage.setItem('cardapio_sync_meta', JSON.stringify(obterSyncMetaAtual()));
-    if (app.atualizadoEm) {
-        localStorage.setItem('cardapio_atualizado_em', app.atualizadoEm);
-    }
+    window.NucleoCardapio.salvarDadosLocais(localStorage, {
+        alimentos: app.alimentos,
+        receitas: app.receitas,
+        refeicoes: app.refeicoes,
+        planejamentos: app.planejamentos,
+        historico: app.historico,
+        tiposRefeicao: app.tiposRefeicao,
+        tiposUso: app.tiposUso,
+        categorias: app.categorias,
+        categoriasRefeicoes: app.categoriasRefeicoes,
+        categoriasAlimentos: app.categoriasAlimentos,
+        coresTiposCategorias: app.coresTiposCategorias,
+        configuracoesAtualizadasEm: app.configuracoesAtualizadasEm,
+        tags: app.tags,
+        atualizadoEm: app.atualizadoEm,
+        syncMeta: obterSyncMetaAtual(),
+    });
 }
 
 async function carregarDadosSupabase() {
@@ -2326,71 +1962,17 @@ function fecharMenusPlanejamento() {
     });
 }
 
-const DIAS_SEMANA = [
-    { chave: 'segunda', nome: 'Segunda', abrev: 'Seg' },
-    { chave: 'terca', nome: 'Terca', abrev: 'Ter', aliases: ['terça', 'terça'] },
-    { chave: 'quarta', nome: 'Quarta', abrev: 'Qua' },
-    { chave: 'quinta', nome: 'Quinta', abrev: 'Qui' },
-    { chave: 'sexta', nome: 'Sexta', abrev: 'Sex' },
-    { chave: 'sabado', nome: 'Sabado', abrev: 'Sab', aliases: ['sábado', 'sábado'] },
-    { chave: 'domingo', nome: 'Domingo', abrev: 'Dom' },
-];
-
 const TIPO_PLANEJAMENTO_NOTA_DIA = 'nota-dia';
 const REFEICAO_NOTA_DIA = '__nota_dia__';
 const TIPO_PLANEJAMENTO_NOTA_SEMANA = 'nota-semana';
 const REFEICAO_NOTA_SEMANA = '__nota_semana__';
 
-function normalizarDiaSemana(dia) {
-    const valor = String(dia || '').toLowerCase();
-    if (valor.startsWith('ter')) return 'terca';
-    if (valor.startsWith('sab') || valor.includes('bado')) return 'sabado';
-    const item = DIAS_SEMANA.find(d => d.chave === valor || d.aliases?.includes(valor));
-    return item?.chave || valor;
-}
-
-function formatarDataChave(data) {
-    const ano = data.getFullYear();
-    const mes = String(data.getMonth() + 1).padStart(2, '0');
-    const dia = String(data.getDate()).padStart(2, '0');
-    return `${ano}-${mes}-${dia}`;
-}
-
-function criarDataLocal(dataStr) {
-    return new Date(`${dataStr}T00:00:00`);
-}
-
-function obterNumeroSemana(data) {
-    const inicioAno = new Date(data.getFullYear(), 0, 1);
-    const inicioPrimeiraSemana = new Date(inicioAno);
-    inicioPrimeiraSemana.setDate(inicioAno.getDate() - obterIndiceSemanaSegunda(inicioAno));
-    const diferencaDias = (Date.UTC(data.getFullYear(), data.getMonth(), data.getDate()) -
-        Date.UTC(inicioPrimeiraSemana.getFullYear(), inicioPrimeiraSemana.getMonth(), inicioPrimeiraSemana.getDate())) / 86400000;
-    return Math.floor(diferencaDias / 7) + 1;
-}
-
-function obterIndiceSemanaSegunda(data) {
-    return (data.getDay() + 6) % 7;
-}
-
 function obterInicioSemana(numeroSemana, ano = app.anoAtual) {
-    const primeiroDiaAno = new Date(ano, 0, 1);
-    const inicio = new Date(primeiroDiaAno);
-    inicio.setDate(primeiroDiaAno.getDate() - obterIndiceSemanaSegunda(primeiroDiaAno) + ((Number(numeroSemana) - 1) * 7));
-    return inicio;
+    return window.NucleoCardapio.obterInicioSemana(numeroSemana, ano);
 }
 
 function obterDataSemanaDia(semana, dia, ano = app.anoAtual) {
-    const inicio = obterInicioSemana(semana, ano);
-    const indiceDia = DIAS_SEMANA.findIndex(d => d.chave === normalizarDiaSemana(dia));
-    const data = new Date(inicio);
-    data.setDate(inicio.getDate() + Math.max(indiceDia, 0));
-    return data;
-}
-
-function normalizarGrupoPlanejamento(grupo) {
-    const id = String(grupo || '').trim().toLowerCase();
-    return app.planejamentosGrupos.some(item => item.id === id) ? id : 'adulto';
+    return window.NucleoCardapio.obterDataSemanaDia(semana, dia, ano);
 }
 
 function obterGrupoPlanejamentoAtivo() {
@@ -4813,131 +4395,65 @@ function abrirCategoriasAlimentos() {
     renderizarCategoriasAlimentos();
 }
 
+const gerenciadorCategoriasAlimentos = window.GerenciadorListas.criar({
+    colecao: 'categoriasAlimentos',
+    inputId: 'nova-categoria-alimento',
+    containerId: 'lista-categorias-alimentos',
+    permiteEdicao: true,
+    colecaoCor: 'categoriasAlimentos',
+    marcarConfiguracoes: marcarConfiguracoesAlteradas,
+    normalizar: normalizarCategoriasAlimentos,
+    mensagens: {
+        vazio: 'Digite uma categoria!',
+        duplicado: 'Esta categoria ja existe!',
+        vazioLista: 'Nenhuma categoria cadastrada.',
+        promptEdicao: 'Novo nome da categoria:',
+    },
+    renderNome: categoria => `${renderizarBadgeCategoria(categoria, 'alimento')} ${escaparHtml(categoria)}`,
+    renderControles: (categoria, indice, total) => `
+        ${renderizarControleCorConfiguravel('categoriasAlimentos', categoria, 'alimento', renderizarCategoriasAlimentos)}
+        ${renderizarAcoesOrdemConfiguravel('categoriasAlimentos', indice, total, renderizarAposAlterarCategoriasAlimentos)}
+    `,
+    estaEmUso: categoria => app.alimentos.some(alimento => alimento.categoria === categoria),
+    mensagemUsado: categoria => `Remover "${categoria}"? Os alimentos desta categoria ficarao sem categoria.`,
+    aoEditar: (categoriaAtual, categoriaLimpa) => {
+        app.alimentos.forEach(alimento => {
+            if (alimento.categoria === categoriaAtual) {
+                alimento.categoria = categoriaLimpa;
+                alimento.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aoRemover: categoria => {
+        app.alimentos.forEach(alimento => {
+            if (alimento.categoria === categoria) {
+                alimento.categoria = '';
+                alimento.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aposAdicionar: () => {
+        atualizarSelectCategoriasAlimentos();
+        atualizarFiltrosModalSelecao();
+    },
+    aposEditar: renderizarAposAlterarCategoriasAlimentos,
+    aposRemover: renderizarAposAlterarCategoriasAlimentos,
+});
+
 function adicionarCategoriaAlimento() {
-    const input = document.getElementById('nova-categoria-alimento');
-    const novaCategoria = input.value.trim();
-
-    if (!novaCategoria) {
-        alert('Digite uma categoria!');
-        return;
-    }
-
-    if (app.categoriasAlimentos.some(categoria => categoria.toLowerCase() === novaCategoria.toLowerCase())) {
-        alert('Esta categoria ja existe!');
-        return;
-    }
-
-    app.categoriasAlimentos.push(novaCategoria);
-    removerExclusao('categoriasAlimentos', normalizarNomeAlimento(novaCategoria));
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    atualizarSelectCategoriasAlimentos();
-    atualizarFiltrosModalSelecao();
-    input.value = '';
-    renderizarCategoriasAlimentos();
+    gerenciadorCategoriasAlimentos.adicionar();
 }
 
 function editarCategoriaAlimento(categoriaAtual) {
-    const novaCategoria = prompt('Novo nome da categoria:', categoriaAtual);
-    if (!novaCategoria) return;
-
-    const categoriaLimpa = novaCategoria.trim();
-    if (!categoriaLimpa || categoriaLimpa === categoriaAtual) return;
-
-    if (app.categoriasAlimentos.some(categoria =>
-        categoria !== categoriaAtual &&
-        categoria.toLowerCase() === categoriaLimpa.toLowerCase()
-    )) {
-        alert('Esta categoria ja existe!');
-        return;
-    }
-
-    registrarExclusao('categoriasAlimentos', normalizarNomeAlimento(categoriaAtual));
-    removerExclusao('categoriasAlimentos', normalizarNomeAlimento(categoriaLimpa));
-    renomearCorCustomizada('categoriasAlimentos', categoriaAtual, categoriaLimpa);
-    app.categoriasAlimentos = app.categoriasAlimentos.map(categoria =>
-        categoria === categoriaAtual ? categoriaLimpa : categoria
-    );
-
-    app.alimentos.forEach(alimento => {
-        if (alimento.categoria === categoriaAtual) {
-            alimento.categoria = categoriaLimpa;
-            alimento.dataAtualizacao = new Date().toISOString();
-        }
-    });
-
-    normalizarCategoriasAlimentos();
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarAposAlterarCategoriasAlimentos();
+    gerenciadorCategoriasAlimentos.editar(categoriaAtual);
 }
 
 function removerCategoriaAlimento(categoria) {
-    const usada = app.alimentos.some(alimento => alimento.categoria === categoria);
-    const mensagem = usada
-        ? `Remover "${categoria}"? Os alimentos desta categoria ficarao sem categoria.`
-        : `Remover "${categoria}"?`;
-
-    if (!confirm(mensagem)) return;
-
-    registrarExclusao('categoriasAlimentos', normalizarNomeAlimento(categoria));
-    removerCorCustomizada('categoriasAlimentos', categoria);
-    app.categoriasAlimentos = app.categoriasAlimentos.filter(item => item !== categoria);
-    app.alimentos.forEach(alimento => {
-        if (alimento.categoria === categoria) {
-            alimento.categoria = '';
-            alimento.dataAtualizacao = new Date().toISOString();
-        }
-    });
-
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarAposAlterarCategoriasAlimentos();
+    gerenciadorCategoriasAlimentos.remover(categoria);
 }
 
 function renderizarCategoriasAlimentos() {
-    const container = document.getElementById('lista-categorias-alimentos');
-    if (!container) return;
-
-    container.innerHTML = '';
-    normalizarCategoriasAlimentos();
-
-    if (app.categoriasAlimentos.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhuma categoria cadastrada.</div>';
-        return;
-    }
-
-    app.categoriasAlimentos.forEach((categoria, indice) => {
-        const item = document.createElement('div');
-        item.className = 'item-gerenciavel';
-
-        const nome = document.createElement('span');
-        nome.className = 'nome-gerenciavel';
-        nome.innerHTML = `${renderizarBadgeCategoria(categoria, 'alimento')} ${escaparHtml(categoria)}`;
-
-        const acoes = document.createElement('div');
-        acoes.className = 'acoes-gerenciavel';
-        acoes.innerHTML = `
-            ${renderizarControleCorConfiguravel('categoriasAlimentos', categoria, 'alimento', renderizarCategoriasAlimentos)}
-            ${renderizarAcoesOrdemConfiguravel('categoriasAlimentos', indice, app.categoriasAlimentos.length, renderizarAposAlterarCategoriasAlimentos)}
-        `;
-
-        const btnEditar = document.createElement('button');
-        btnEditar.className = 'btn-editar';
-        btnEditar.textContent = 'Editar';
-        btnEditar.onclick = () => editarCategoriaAlimento(categoria);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.className = 'btn-deletar';
-        btnRemover.textContent = 'Remover';
-        btnRemover.onclick = () => removerCategoriaAlimento(categoria);
-
-        acoes.appendChild(btnEditar);
-        acoes.appendChild(btnRemover);
-        item.appendChild(nome);
-        item.appendChild(acoes);
-        container.appendChild(item);
-    });
+    gerenciadorCategoriasAlimentos.render();
 }
 
 function renderizarAposAlterarCategoriasAlimentos() {
@@ -5539,145 +5055,84 @@ function abrirTags() {
     renderizarTags();
 }
 
+const gerenciadorTags = window.GerenciadorListas.criar({
+    colecao: 'tags',
+    inputId: 'nova-tag',
+    containerId: 'lista-tags',
+    permiteEdicao: true,
+    normalizar: normalizarTags,
+    mensagens: {
+        vazio: 'Digite uma tag!',
+        duplicado: 'Esta tag já existe!',
+        vazioLista: 'Nenhuma tag cadastrada.',
+        promptEdicao: 'Novo nome da tag:',
+    },
+    renderNome: tag => renderizarBadgeTag(tag),
+    estaEmUso: tag => app.receitas.some(receita => obterTagsReceita(receita).includes(tag)) ||
+        app.alimentos.some(alimento => obterTagsReceita(alimento).includes(tag)) ||
+        app.refeicoes.some(refeicao => obterTagsReceita(refeicao).includes(tag)),
+    mensagemUsado: tag => `Remover "${tag}"? Ela tambem sera removida das receitas, alimentos e refeicoes.`,
+    mensagemRemover: tag => `Remover "${tag}"?`,
+    aoEditar: (tagAtual, tagLimpa) => {
+        app.receitas.forEach(receita => {
+            if (!Array.isArray(receita.tags)) return;
+            receita.tags = receita.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
+            receita.dataAtualizacao = new Date().toISOString();
+        });
+        app.alimentos.forEach(alimento => {
+            if (!Array.isArray(alimento.tags)) return;
+            alimento.tags = alimento.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
+            alimento.dataAtualizacao = new Date().toISOString();
+        });
+        app.refeicoes.forEach(refeicao => {
+            if (!Array.isArray(refeicao.tags)) return;
+            refeicao.tags = refeicao.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
+            refeicao.dataAtualizacao = new Date().toISOString();
+        });
+    },
+    aoRemover: tag => {
+        app.receitas.forEach(receita => {
+            if (Array.isArray(receita.tags)) {
+                receita.tags = receita.tags.filter(item => item !== tag);
+                receita.dataAtualizacao = new Date().toISOString();
+            }
+        });
+        app.alimentos.forEach(alimento => {
+            if (Array.isArray(alimento.tags)) {
+                alimento.tags = alimento.tags.filter(item => item !== tag);
+                alimento.dataAtualizacao = new Date().toISOString();
+            }
+        });
+        app.refeicoes.forEach(refeicao => {
+            if (Array.isArray(refeicao.tags)) {
+                refeicao.tags = refeicao.tags.filter(item => item !== tag);
+                refeicao.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aposAdicionar: () => {
+        atualizarSelectTags();
+        atualizarSelectTagsAlimento();
+        atualizarSelectTagsRefeicao();
+    },
+    aposEditar: renderizarAposAlterarTags,
+    aposRemover: renderizarAposAlterarTags,
+});
+
 function adicionarTag() {
-    const input = document.getElementById('nova-tag');
-    const novaTag = input.value.trim();
-
-    if (!novaTag) {
-        alert('Digite uma tag!');
-        return;
-    }
-
-    if (app.tags.some(tag => tag.toLowerCase() === novaTag.toLowerCase())) {
-        alert('Esta tag já existe!');
-        return;
-    }
-
-    app.tags.push(novaTag);
-    removerExclusao('tags', normalizarNomeAlimento(novaTag));
-    normalizarTags();
-    salvarDados();
-    atualizarSelectTags();
-    atualizarSelectTagsAlimento();
-    atualizarSelectTagsRefeicao();
-    input.value = '';
-    renderizarTags();
+    gerenciadorTags.adicionar();
 }
 
 function editarTag(tagAtual) {
-    const novaTag = prompt('Novo nome da tag:', tagAtual);
-    if (!novaTag) return;
-
-    const tagLimpa = novaTag.trim();
-    if (!tagLimpa || tagLimpa === tagAtual) return;
-
-    if (app.tags.some(tag =>
-        tag !== tagAtual &&
-        tag.toLowerCase() === tagLimpa.toLowerCase()
-    )) {
-        alert('Esta tag já existe!');
-        return;
-    }
-
-    registrarExclusao('tags', normalizarNomeAlimento(tagAtual));
-    removerExclusao('tags', normalizarNomeAlimento(tagLimpa));
-    app.tags = app.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
-
-    app.receitas.forEach(receita => {
-        if (!Array.isArray(receita.tags)) return;
-        receita.tags = receita.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
-        receita.dataAtualizacao = new Date().toISOString();
-    });
-
-    app.alimentos.forEach(alimento => {
-        if (!Array.isArray(alimento.tags)) return;
-        alimento.tags = alimento.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
-        alimento.dataAtualizacao = new Date().toISOString();
-    });
-
-    app.refeicoes.forEach(refeicao => {
-        if (!Array.isArray(refeicao.tags)) return;
-        refeicao.tags = refeicao.tags.map(tag => tag === tagAtual ? tagLimpa : tag);
-        refeicao.dataAtualizacao = new Date().toISOString();
-    });
-
-    normalizarTags();
-    salvarDados();
-    renderizarAposAlterarTags();
+    gerenciadorTags.editar(tagAtual);
 }
 
 function removerTag(tag) {
-    const usada = app.receitas.some(receita => obterTagsReceita(receita).includes(tag)) ||
-        app.alimentos.some(alimento => obterTagsReceita(alimento).includes(tag)) ||
-        app.refeicoes.some(refeicao => obterTagsReceita(refeicao).includes(tag));
-    const mensagem = usada
-        ? `Remover "${tag}"? Ela tambem sera removida das receitas, alimentos e refeicoes.`
-        : `Remover "${tag}"?`;
-
-    if (!confirm(mensagem)) return;
-
-    registrarExclusao('tags', normalizarNomeAlimento(tag));
-    app.tags = app.tags.filter(item => item !== tag);
-    app.receitas.forEach(receita => {
-        if (Array.isArray(receita.tags)) {
-            receita.tags = receita.tags.filter(item => item !== tag);
-            receita.dataAtualizacao = new Date().toISOString();
-        }
-    });
-    app.alimentos.forEach(alimento => {
-        if (Array.isArray(alimento.tags)) {
-            alimento.tags = alimento.tags.filter(item => item !== tag);
-            alimento.dataAtualizacao = new Date().toISOString();
-        }
-    });
-    app.refeicoes.forEach(refeicao => {
-        if (Array.isArray(refeicao.tags)) {
-            refeicao.tags = refeicao.tags.filter(item => item !== tag);
-            refeicao.dataAtualizacao = new Date().toISOString();
-        }
-    });
-
-    salvarDados();
-    renderizarAposAlterarTags();
+    gerenciadorTags.remover(tag);
 }
 
 function renderizarTags() {
-    const container = document.getElementById('lista-tags');
-    container.innerHTML = '';
-
-    normalizarTags();
-
-    if (app.tags.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhuma tag cadastrada.</div>';
-        return;
-    }
-
-    app.tags.forEach(tag => {
-        const item = document.createElement('div');
-        item.className = 'item-gerenciavel';
-
-        const nome = document.createElement('span');
-        nome.innerHTML = renderizarBadgeTag(tag);
-
-        const acoes = document.createElement('div');
-        acoes.className = 'acoes-gerenciavel';
-
-        const btnEditar = document.createElement('button');
-        btnEditar.className = 'btn-editar';
-        btnEditar.textContent = 'Editar';
-        btnEditar.onclick = () => editarTag(tag);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.className = 'btn-deletar';
-        btnRemover.textContent = 'Remover';
-        btnRemover.onclick = () => removerTag(tag);
-
-        acoes.appendChild(btnEditar);
-        acoes.appendChild(btnRemover);
-        item.appendChild(nome);
-        item.appendChild(acoes);
-        container.appendChild(item);
-    });
+    gerenciadorTags.render();
 }
 
 function renderizarAposAlterarTags() {
@@ -5730,128 +5185,65 @@ function abrirCategorias() {
     renderizarCategorias();
 }
 
+const gerenciadorCategorias = window.GerenciadorListas.criar({
+    colecao: 'categorias',
+    inputId: 'nova-categoria',
+    containerId: 'lista-categorias',
+    permiteEdicao: true,
+    colecaoCor: 'categorias',
+    marcarConfiguracoes: marcarConfiguracoesAlteradas,
+    normalizar: normalizarCategorias,
+    mensagens: {
+        vazio: 'Digite uma categoria!',
+        duplicado: 'Esta categoria já existe!',
+        vazioLista: 'Nenhuma categoria cadastrada.',
+        promptEdicao: 'Novo nome da categoria:',
+    },
+    renderNome: categoria => `${renderizarBadgeCategoria(categoria, 'receita')} ${escaparHtml(categoria)}`,
+    renderControles: (categoria, indice, total) => `
+        ${renderizarControleCorConfiguravel('categorias', categoria, 'receita', renderizarCategorias)}
+        ${renderizarAcoesOrdemConfiguravel('categorias', indice, total, renderizarAposAlterarCategorias)}
+    `,
+    estaEmUso: categoria => app.receitas.some(receita => receita.categoria === categoria),
+    mensagemUsado: categoria => `Remover "${categoria}"? As receitas desta categoria ficarão sem categoria.`,
+    aoEditar: (categoriaAtual, categoriaLimpa) => {
+        app.receitas.forEach(receita => {
+            if (receita.categoria === categoriaAtual) {
+                receita.categoria = categoriaLimpa;
+                receita.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aoRemover: categoria => {
+        app.receitas.forEach(receita => {
+            if (receita.categoria === categoria) {
+                receita.categoria = '';
+                receita.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aposAdicionar: () => {
+        atualizarSelectCategorias();
+        atualizarFiltroCategoria();
+    },
+    aposEditar: renderizarAposAlterarCategorias,
+    aposRemover: renderizarAposAlterarCategorias,
+});
+
 function adicionarCategoria() {
-    const input = document.getElementById('nova-categoria');
-    const novaCategoria = input.value.trim();
-
-    if (!novaCategoria) {
-        alert('Digite uma categoria!');
-        return;
-    }
-
-    if (app.categorias.some(categoria => categoria.toLowerCase() === novaCategoria.toLowerCase())) {
-        alert('Esta categoria já existe!');
-        return;
-    }
-
-    app.categorias.push(novaCategoria);
-    removerExclusao('categorias', normalizarNomeAlimento(novaCategoria));
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    atualizarSelectCategorias();
-    atualizarFiltroCategoria();
-    input.value = '';
-    renderizarCategorias();
+    gerenciadorCategorias.adicionar();
 }
 
 function editarCategoria(categoriaAtual) {
-    const novaCategoria = prompt('Novo nome da categoria:', categoriaAtual);
-    if (!novaCategoria) return;
-
-    const categoriaLimpa = novaCategoria.trim();
-    if (!categoriaLimpa || categoriaLimpa === categoriaAtual) return;
-
-    if (app.categorias.some(categoria =>
-        categoria !== categoriaAtual &&
-        categoria.toLowerCase() === categoriaLimpa.toLowerCase()
-    )) {
-        alert('Esta categoria já existe!');
-        return;
-    }
-
-    registrarExclusao('categorias', normalizarNomeAlimento(categoriaAtual));
-    removerExclusao('categorias', normalizarNomeAlimento(categoriaLimpa));
-    renomearCorCustomizada('categorias', categoriaAtual, categoriaLimpa);
-    app.categorias = app.categorias.map(categoria =>
-        categoria === categoriaAtual ? categoriaLimpa : categoria
-    );
-
-    app.receitas.forEach(receita => {
-        if (receita.categoria === categoriaAtual) {
-            receita.categoria = categoriaLimpa;
-            receita.dataAtualizacao = new Date().toISOString();
-        }
-    });
-    normalizarCategorias();
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarAposAlterarCategorias();
+    gerenciadorCategorias.editar(categoriaAtual);
 }
 
 function removerCategoria(categoria) {
-    const usada = app.receitas.some(receita => receita.categoria === categoria);
-    const mensagem = usada
-        ? `Remover "${categoria}"? As receitas desta categoria ficarão sem categoria.`
-        : `Remover "${categoria}"?`;
-
-    if (!confirm(mensagem)) return;
-
-    registrarExclusao('categorias', normalizarNomeAlimento(categoria));
-    removerCorCustomizada('categorias', categoria);
-    app.categorias = app.categorias.filter(item => item !== categoria);
-    app.receitas.forEach(receita => {
-        if (receita.categoria === categoria) {
-            receita.categoria = '';
-            receita.dataAtualizacao = new Date().toISOString();
-        }
-    });
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarAposAlterarCategorias();
+    gerenciadorCategorias.remover(categoria);
 }
 
 function renderizarCategorias() {
-    const container = document.getElementById('lista-categorias');
-    container.innerHTML = '';
-
-    normalizarCategorias();
-
-    if (app.categorias.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhuma categoria cadastrada.</div>';
-        return;
-    }
-
-    app.categorias.forEach((categoria, indice) => {
-        const item = document.createElement('div');
-        item.className = 'item-gerenciavel';
-
-        const nome = document.createElement('span');
-        nome.className = 'nome-gerenciavel';
-        nome.innerHTML = `${renderizarBadgeCategoria(categoria, 'receita')} ${escaparHtml(categoria)}`;
-
-        const acoes = document.createElement('div');
-        acoes.className = 'acoes-gerenciavel';
-        acoes.innerHTML = `
-            ${renderizarControleCorConfiguravel('categorias', categoria, 'receita', renderizarCategorias)}
-            ${renderizarAcoesOrdemConfiguravel('categorias', indice, app.categorias.length, renderizarAposAlterarCategorias)}
-        `;
-
-        const btnEditar = document.createElement('button');
-        btnEditar.className = 'btn-editar';
-        btnEditar.textContent = 'Editar';
-        btnEditar.onclick = () => editarCategoria(categoria);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.className = 'btn-deletar';
-        btnRemover.textContent = 'Remover';
-        btnRemover.onclick = () => removerCategoria(categoria);
-
-        acoes.appendChild(btnEditar);
-        acoes.appendChild(btnRemover);
-        item.appendChild(nome);
-        item.appendChild(acoes);
-        container.appendChild(item);
-    });
+    gerenciadorCategorias.render();
 }
 
 function renderizarAposAlterarCategorias() {
@@ -5881,131 +5273,65 @@ function abrirCategoriasRefeicoes() {
     renderizarCategoriasRefeicoes();
 }
 
+const gerenciadorCategoriasRefeicoes = window.GerenciadorListas.criar({
+    colecao: 'categoriasRefeicoes',
+    inputId: 'nova-categoria-refeicao',
+    containerId: 'lista-categorias-refeicoes',
+    permiteEdicao: true,
+    colecaoCor: 'categoriasRefeicoes',
+    marcarConfiguracoes: marcarConfiguracoesAlteradas,
+    normalizar: normalizarCategoriasRefeicoes,
+    mensagens: {
+        vazio: 'Digite uma categoria!',
+        duplicado: 'Esta categoria já existe!',
+        vazioLista: 'Nenhuma categoria cadastrada.',
+        promptEdicao: 'Novo nome da categoria:',
+    },
+    renderNome: categoria => `${renderizarBadgeCategoria(categoria, 'refeicao')} ${escaparHtml(categoria)}`,
+    renderControles: (categoria, indice, total) => `
+        ${renderizarControleCorConfiguravel('categoriasRefeicoes', categoria, 'refeicao', renderizarCategoriasRefeicoes)}
+        ${renderizarAcoesOrdemConfiguravel('categoriasRefeicoes', indice, total, renderizarAposAlterarCategoriasRefeicoes)}
+    `,
+    estaEmUso: categoria => app.refeicoes.some(refeicao => refeicao.categoria === categoria),
+    mensagemUsado: categoria => `Remover "${categoria}"? As refeicoes desta categoria ficarão sem categoria.`,
+    aoEditar: (categoriaAtual, categoriaLimpa) => {
+        app.refeicoes.forEach(refeicao => {
+            if (refeicao.categoria === categoriaAtual) {
+                refeicao.categoria = categoriaLimpa;
+                refeicao.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aoRemover: categoria => {
+        app.refeicoes.forEach(refeicao => {
+            if (refeicao.categoria === categoria) {
+                refeicao.categoria = '';
+                refeicao.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aposAdicionar: () => {
+        atualizarSelectCategoriasRefeicao();
+        atualizarFiltroCategoriaRefeicao();
+    },
+    aposEditar: renderizarAposAlterarCategoriasRefeicoes,
+    aposRemover: renderizarAposAlterarCategoriasRefeicoes,
+});
+
 function adicionarCategoriaRefeicao() {
-    const input = document.getElementById('nova-categoria-refeicao');
-    const novaCategoria = input.value.trim();
-
-    if (!novaCategoria) {
-        alert('Digite uma categoria!');
-        return;
-    }
-
-    if (app.categoriasRefeicoes.some(categoria => categoria.toLowerCase() === novaCategoria.toLowerCase())) {
-        alert('Esta categoria já existe!');
-        return;
-    }
-
-    app.categoriasRefeicoes.push(novaCategoria);
-    removerExclusao('categoriasRefeicoes', normalizarNomeAlimento(novaCategoria));
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    atualizarSelectCategoriasRefeicao();
-    atualizarFiltroCategoriaRefeicao();
-    input.value = '';
-    renderizarCategoriasRefeicoes();
+    gerenciadorCategoriasRefeicoes.adicionar();
 }
 
 function editarCategoriaRefeicao(categoriaAtual) {
-    const novaCategoria = prompt('Novo nome da categoria:', categoriaAtual);
-    if (!novaCategoria) return;
-
-    const categoriaLimpa = novaCategoria.trim();
-    if (!categoriaLimpa || categoriaLimpa === categoriaAtual) return;
-
-    if (app.categoriasRefeicoes.some(categoria =>
-        categoria !== categoriaAtual &&
-        categoria.toLowerCase() === categoriaLimpa.toLowerCase()
-    )) {
-        alert('Esta categoria já existe!');
-        return;
-    }
-
-    registrarExclusao('categoriasRefeicoes', normalizarNomeAlimento(categoriaAtual));
-    removerExclusao('categoriasRefeicoes', normalizarNomeAlimento(categoriaLimpa));
-    renomearCorCustomizada('categoriasRefeicoes', categoriaAtual, categoriaLimpa);
-    app.categoriasRefeicoes = app.categoriasRefeicoes.map(categoria =>
-        categoria === categoriaAtual ? categoriaLimpa : categoria
-    );
-
-    app.refeicoes.forEach(refeicao => {
-        if (refeicao.categoria === categoriaAtual) {
-            refeicao.categoria = categoriaLimpa;
-            refeicao.dataAtualizacao = new Date().toISOString();
-        }
-    });
-
-    normalizarCategoriasRefeicoes();
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarAposAlterarCategoriasRefeicoes();
+    gerenciadorCategoriasRefeicoes.editar(categoriaAtual);
 }
 
 function removerCategoriaRefeicao(categoria) {
-    const usada = app.refeicoes.some(refeicao => refeicao.categoria === categoria);
-    const mensagem = usada
-        ? `Remover "${categoria}"? As refeicoes desta categoria ficarão sem categoria.`
-        : `Remover "${categoria}"?`;
-
-    if (!confirm(mensagem)) return;
-
-    registrarExclusao('categoriasRefeicoes', normalizarNomeAlimento(categoria));
-    removerCorCustomizada('categoriasRefeicoes', categoria);
-    app.categoriasRefeicoes = app.categoriasRefeicoes.filter(item => item !== categoria);
-    app.refeicoes.forEach(refeicao => {
-        if (refeicao.categoria === categoria) {
-            refeicao.categoria = '';
-            refeicao.dataAtualizacao = new Date().toISOString();
-        }
-    });
-
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarAposAlterarCategoriasRefeicoes();
+    gerenciadorCategoriasRefeicoes.remover(categoria);
 }
 
 function renderizarCategoriasRefeicoes() {
-    const container = document.getElementById('lista-categorias-refeicoes');
-    if (!container) return;
-
-    container.innerHTML = '';
-    normalizarCategoriasRefeicoes();
-
-    if (app.categoriasRefeicoes.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhuma categoria cadastrada.</div>';
-        return;
-    }
-
-    app.categoriasRefeicoes.forEach((categoria, indice) => {
-        const item = document.createElement('div');
-        item.className = 'item-gerenciavel';
-
-        const nome = document.createElement('span');
-        nome.className = 'nome-gerenciavel';
-        nome.innerHTML = `${renderizarBadgeCategoria(categoria, 'refeicao')} ${escaparHtml(categoria)}`;
-
-        const acoes = document.createElement('div');
-        acoes.className = 'acoes-gerenciavel';
-        acoes.innerHTML = `
-            ${renderizarControleCorConfiguravel('categoriasRefeicoes', categoria, 'refeicao', renderizarCategoriasRefeicoes)}
-            ${renderizarAcoesOrdemConfiguravel('categoriasRefeicoes', indice, app.categoriasRefeicoes.length, renderizarAposAlterarCategoriasRefeicoes)}
-        `;
-
-        const btnEditar = document.createElement('button');
-        btnEditar.className = 'btn-editar';
-        btnEditar.textContent = 'Editar';
-        btnEditar.onclick = () => editarCategoriaRefeicao(categoria);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.className = 'btn-deletar';
-        btnRemover.textContent = 'Remover';
-        btnRemover.onclick = () => removerCategoriaRefeicao(categoria);
-
-        acoes.appendChild(btnEditar);
-        acoes.appendChild(btnRemover);
-        item.appendChild(nome);
-        item.appendChild(acoes);
-        container.appendChild(item);
-    });
+    gerenciadorCategoriasRefeicoes.render();
 }
 
 function renderizarAposAlterarCategoriasRefeicoes() {
@@ -6028,42 +5354,51 @@ function abrirTiposRefeicao() {
     renderizarTiposRefeicao();
 }
 
+const gerenciadorTiposRefeicao = window.GerenciadorListas.criar({
+    colecao: 'tiposRefeicao',
+    inputId: 'novo-tipo-refeicao',
+    containerId: 'lista-tipos-refeicao',
+    permiteEdicao: false,
+    colecaoCor: 'tiposRefeicao',
+    duplicadoCaseSensitive: true,
+    marcarConfiguracoes: marcarConfiguracoesAlteradas,
+    normalizar: () => {
+        app.tiposRefeicao = normalizarListaTextoConfiguravel(app.tiposRefeicao);
+    },
+    mensagens: {
+        vazio: 'Digite um tipo de refeicao!',
+        duplicado: 'Este tipo já existe!',
+        vazioLista: 'Nenhum tipo cadastrado.',
+    },
+    renderNome: tipo => {
+        const cor = gerarCorTipo(tipo, 'tiposRefeicao');
+        const texto = corTextoParaFundo(cor);
+        return `<span class="badge-tipo badge-tipo-colorido" style="--tipo-cor:${cor};--tipo-texto:${texto};">${escaparHtml(tipo)}</span> ${escaparHtml(tipo)}`;
+    },
+    renderControles: (tipo, indice, total) => `
+        ${renderizarControleCorConfiguravel('tiposRefeicao', tipo, 'receita', renderizarTiposRefeicao)}
+        ${renderizarAcoesOrdemConfiguravel('tiposRefeicao', indice, total, renderizarAposAlterarTiposRefeicao)}
+    `,
+    aposAdicionar: () => {
+        atualizarSelectTipos();
+        atualizarSelectTiposRefeicaoComposta();
+    },
+    aposRemover: () => {
+        atualizarSelectTipos();
+        atualizarSelectTiposRefeicaoComposta();
+    },
+});
+
 function adicionarTipoRefeicao() {
-    const novoTipo = document.getElementById('novo-tipo-refeicao').value.trim();
-
-    if (!novoTipo) {
-        alert('Digite um tipo de refeicao!');
-        return;
-    }
-
-    if (app.tiposRefeicao.includes(novoTipo)) {
-        alert('Este tipo já existe!');
-        return;
-    }
-
-    app.tiposRefeicao.push(novoTipo);
-    removerExclusao('tiposRefeicao', normalizarNomeAlimento(novoTipo));
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    atualizarSelectTipos();
-    atualizarSelectTiposRefeicaoComposta();
-    document.getElementById('novo-tipo-refeicao').value = '';
-    renderizarTiposRefeicao();
-
-    console.log('? Tipo de refeicao adicionado:', novoTipo);
+    gerenciadorTiposRefeicao.adicionar();
 }
 
 function removerTipoRefeicao(tipo) {
-    if (confirm(`Remover "${tipo}"?`)) {
-        registrarExclusao('tiposRefeicao', normalizarNomeAlimento(tipo));
-        removerCorCustomizada('tiposRefeicao', tipo);
-        app.tiposRefeicao = app.tiposRefeicao.filter(t => t !== tipo);
-        marcarConfiguracoesAlteradas();
-        salvarDados();
-        atualizarSelectTipos();
-        atualizarSelectTiposRefeicaoComposta();
-        renderizarTiposRefeicao();
-    }
+    gerenciadorTiposRefeicao.remover(tipo);
+}
+
+function renderizarTiposRefeicao() {
+    gerenciadorTiposRefeicao.render();
 }
 
 function renderizarAposAlterarTiposRefeicao() {
@@ -6076,46 +5411,6 @@ function renderizarAposAlterarTiposRefeicao() {
     renderizarReceitas();
     renderizarRefeicoes();
     renderizarReceitasModalSelecao();
-}
-
-function renderizarTiposRefeicao() {
-    const container = document.getElementById('lista-tipos-refeicao');
-    container.innerHTML = '';
-
-    app.tiposRefeicao = normalizarListaTextoConfiguravel(app.tiposRefeicao);
-
-    if (app.tiposRefeicao.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhum tipo cadastrado.</div>';
-        return;
-    }
-
-    app.tiposRefeicao.forEach((tipo, indice) => {
-        const item = document.createElement('div');
-        item.className = 'item-gerenciavel';
-
-        const nome = document.createElement('span');
-        nome.className = 'nome-gerenciavel';
-        const cor = gerarCorTipo(tipo, 'tiposRefeicao');
-        const texto = corTextoParaFundo(cor);
-        nome.innerHTML = `<span class="badge-tipo badge-tipo-colorido" style="--tipo-cor:${cor};--tipo-texto:${texto};">${escaparHtml(tipo)}</span> ${escaparHtml(tipo)}`;
-
-        const acoes = document.createElement('div');
-        acoes.className = 'acoes-gerenciavel';
-        acoes.innerHTML = `
-            ${renderizarControleCorConfiguravel('tiposRefeicao', tipo, 'receita', renderizarTiposRefeicao)}
-            ${renderizarAcoesOrdemConfiguravel('tiposRefeicao', indice, app.tiposRefeicao.length, renderizarAposAlterarTiposRefeicao)}
-        `;
-
-        const btnRemover = document.createElement('button');
-        btnRemover.className = 'btn-deletar';
-        btnRemover.textContent = 'Remover';
-        btnRemover.onclick = () => removerTipoRefeicao(tipo);
-
-        acoes.appendChild(btnRemover);
-        item.appendChild(nome);
-        item.appendChild(acoes);
-        container.appendChild(item);
-    });
 }
 
 function atualizarSelectTipos(tiposSelecionados = []) {
@@ -6160,130 +5455,67 @@ function abrirTiposUso() {
     renderizarTiposUso();
 }
 
+const gerenciadorTiposUso = window.GerenciadorListas.criar({
+    colecao: 'tiposUso',
+    inputId: 'novo-tipo-uso',
+    containerId: 'lista-tipos-uso',
+    permiteEdicao: true,
+    colecaoCor: 'tiposUso',
+    marcarConfiguracoes: marcarConfiguracoesAlteradas,
+    normalizar: normalizarTiposUso,
+    mensagens: {
+        vazio: 'Digite um tipo de uso!',
+        duplicado: 'Este tipo já existe!',
+        vazioLista: 'Nenhum tipo de uso cadastrado.',
+        promptEdicao: 'Novo nome do tipo de uso:',
+    },
+    renderNome: tipo => {
+        const cor = gerarCorTipo(tipo, 'tiposUso');
+        const texto = corTextoParaFundo(cor);
+        return `<span class="badge-tipo badge-tipo-colorido" style="--tipo-cor:${cor};--tipo-texto:${texto};">${escaparHtml(tipo)}</span> ${escaparHtml(tipo)}`;
+    },
+    renderControles: (tipo, indice, total) => `
+        ${renderizarControleCorConfiguravel('tiposUso', tipo, 'receita', renderizarTiposUso)}
+        ${renderizarAcoesOrdemConfiguravel('tiposUso', indice, total, renderizarAposAlterarTiposUso)}
+    `,
+    estaEmUso: tipo => app.planejamentos.some(plano => plano.tipo === 'mensal' && plano.refeicao === tipo),
+    mensagemUsado: tipo => `Remover "${tipo}"? Os itens mensais deste tipo tambem serao removidos.`,
+    aoEditar: (tipoAtual, tipoLimpo) => {
+        app.planejamentos.forEach(plano => {
+            if (plano.tipo === 'mensal' && plano.refeicao === tipoAtual) {
+                plano.refeicao = tipoLimpo;
+                plano.dataAtualizacao = new Date().toISOString();
+            }
+        });
+    },
+    aoRemover: tipo => {
+        app.planejamentos
+            .filter(plano => plano.tipo === 'mensal' && plano.refeicao === tipo)
+            .forEach(plano => registrarExclusao('planejamentos', chavePlanejamento(plano)));
+        app.planejamentos = app.planejamentos.filter(plano => !(plano.tipo === 'mensal' && plano.refeicao === tipo));
+    },
+    aposAdicionar: renderizarMensal,
+    aposEditar: renderizarMensal,
+    aposRemover: () => {
+        renderizarMensal();
+        renderizarContagemAlimentos();
+    },
+});
+
 function adicionarTipoUso() {
-    const input = document.getElementById('novo-tipo-uso');
-    const novoTipo = input.value.trim();
-
-    if (!novoTipo) {
-        alert('Digite um tipo de uso!');
-        return;
-    }
-
-    if (app.tiposUso.some(tipo => tipo.toLowerCase() === novoTipo.toLowerCase())) {
-        alert('Este tipo já existe!');
-        return;
-    }
-
-    app.tiposUso.push(novoTipo);
-    removerExclusao('tiposUso', normalizarNomeAlimento(novoTipo));
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    input.value = '';
-    renderizarTiposUso();
-    renderizarMensal();
+    gerenciadorTiposUso.adicionar();
 }
 
 function editarTipoUso(tipoAtual) {
-    const novoTipo = prompt('Novo nome do tipo de uso:', tipoAtual);
-    if (!novoTipo) return;
-
-    const tipoLimpo = novoTipo.trim();
-    if (!tipoLimpo || tipoLimpo === tipoAtual) return;
-
-    if (app.tiposUso.some(tipo =>
-        tipo !== tipoAtual &&
-        tipo.toLowerCase() === tipoLimpo.toLowerCase()
-    )) {
-        alert('Este tipo já existe!');
-        return;
-    }
-
-    registrarExclusao('tiposUso', normalizarNomeAlimento(tipoAtual));
-    removerExclusao('tiposUso', normalizarNomeAlimento(tipoLimpo));
-    renomearCorCustomizada('tiposUso', tipoAtual, tipoLimpo);
-    app.tiposUso = app.tiposUso.map(tipo => tipo === tipoAtual ? tipoLimpo : tipo);
-    app.planejamentos.forEach(plano => {
-        if (plano.tipo === 'mensal' && plano.refeicao === tipoAtual) {
-            plano.refeicao = tipoLimpo;
-            plano.dataAtualizacao = new Date().toISOString();
-        }
-    });
-
-    normalizarTiposUso();
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarTiposUso();
-    renderizarMensal();
+    gerenciadorTiposUso.editar(tipoAtual);
 }
 
 function removerTipoUso(tipo) {
-    const usado = app.planejamentos.some(plano => plano.tipo === 'mensal' && plano.refeicao === tipo);
-    const mensagem = usado
-        ? `Remover "${tipo}"? Os itens mensais deste tipo tambem serao removidos.`
-        : `Remover "${tipo}"?`;
-
-    if (!confirm(mensagem)) return;
-
-    registrarExclusao('tiposUso', normalizarNomeAlimento(tipo));
-    removerCorCustomizada('tiposUso', tipo);
-    app.tiposUso = app.tiposUso.filter(item => item !== tipo);
-    app.planejamentos
-        .filter(plano => plano.tipo === 'mensal' && plano.refeicao === tipo)
-        .forEach(plano => registrarExclusao('planejamentos', chavePlanejamento(plano)));
-    app.planejamentos = app.planejamentos.filter(plano => !(plano.tipo === 'mensal' && plano.refeicao === tipo));
-
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    renderizarTiposUso();
-    renderizarMensal();
-    renderizarContagemAlimentos();
+    gerenciadorTiposUso.remover(tipo);
 }
 
 function renderizarTiposUso() {
-    const container = document.getElementById('lista-tipos-uso');
-    if (!container) return;
-
-    container.innerHTML = '';
-    normalizarTiposUso();
-
-    if (app.tiposUso.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhum tipo de uso cadastrado.</div>';
-        return;
-    }
-
-    app.tiposUso.forEach((tipo, indice) => {
-        const item = document.createElement('div');
-        item.className = 'item-gerenciavel';
-
-        const nome = document.createElement('span');
-        nome.className = 'nome-gerenciavel';
-        const cor = gerarCorTipo(tipo, 'tiposUso');
-        const texto = corTextoParaFundo(cor);
-        nome.innerHTML = `<span class="badge-tipo badge-tipo-colorido" style="--tipo-cor:${cor};--tipo-texto:${texto};">${escaparHtml(tipo)}</span> ${escaparHtml(tipo)}`;
-
-        const acoes = document.createElement('div');
-        acoes.className = 'acoes-gerenciavel';
-        acoes.innerHTML = `
-            ${renderizarControleCorConfiguravel('tiposUso', tipo, 'receita', renderizarTiposUso)}
-            ${renderizarAcoesOrdemConfiguravel('tiposUso', indice, app.tiposUso.length, renderizarAposAlterarTiposUso)}
-        `;
-
-        const btnEditar = document.createElement('button');
-        btnEditar.className = 'btn-editar';
-        btnEditar.textContent = 'Editar';
-        btnEditar.onclick = () => editarTipoUso(tipo);
-
-        const btnRemover = document.createElement('button');
-        btnRemover.className = 'btn-deletar';
-        btnRemover.textContent = 'Remover';
-        btnRemover.onclick = () => removerTipoUso(tipo);
-
-        acoes.appendChild(btnEditar);
-        acoes.appendChild(btnRemover);
-        item.appendChild(nome);
-        item.appendChild(acoes);
-        container.appendChild(item);
-    });
+    gerenciadorTiposUso.render();
 }
 
 function renderizarAposAlterarTiposUso() {

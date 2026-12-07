@@ -1,193 +1,166 @@
-# 🍽️ Planejador de Cardápio Inteligente
+# 🍽️ Planejador de Cardápio
 
-Um aplicativo web completo para **planejar refeições e gerenciar receitas** - 100% offline e sem dependências externas.
+Aplicativo web para planejar refeições, organizar receitas e acompanhar o que foi
+consumido. Funciona **offline por padrão** (localStorage) e permite **sincronização
+opcional** entre aparelhos com Supabase.
 
 ---
 
-## ⚡ Quick Start (5 minutos)
+## ⚡ Como rodar
 
-### 1. Estrutura pronta:
-```
-cardapio/
-├── index.html
-├── css/style.css
-├── js/app.js
-└── fotos/ (para imagens das receitas)
-```
+Não há build nem instalação de dependências para usar o app:
 
-### 2. Rodar localmente:
 ```bash
-python -m http.server 8000  # ou python3
+python -m http.server 8000
 ```
 
-### 3. Abrir:
-```
-http://localhost:8000
-```
+Depois abra `http://localhost:8000`.
 
-Pronto! 🚀
+Para servir em outra porta, basta trocar `8000`. O app também pode ser instalado
+como PWA pelo navegador (manifesto em `manifest.webmanifest`).
 
 ---
 
-## 📋 Recursos
+## ✅ Funcionalidades
 
-### ✅ Funcionalidades Implementadas
+### Planejamento
+- Visões **diária**, **semanal**, **mensal** e **calendário**
+- Planejamentos separados para **Adulto** e **Bebê**
+- Itens gerais por dia/semana e notas diárias/semanais
+- Navegação por data e atalho para o dia atual
 
-#### **1. Gestão de Receitas**
-- Adicionar receitas com nome, tipo de refeição
-- Customizar tipos de refeição (Café, Almoço, etc)
-- Adicionar ingredientes (lista)
-- Modo de preparo (instruções)
-- Categoria (doce, salgado, vegetariano, etc)
-- Deletar e editar receitas
+### Cadastros
+- Receitas com categoria, tags, tempo de preparo, porções, ingredientes e preparo
+- Refeições compostas por receitas e/ou alimentos
+- Alimentos com categoria, unidade padrão e tags
+- Categorias, tipos de refeição, tipos de uso e tags customizáveis
 
-#### **2. Planejamento Semanal**
-- Visualizar semana com tabela (seg-dom)
-- Arrastar receitas para dias/refeições
-- Múltiplas semanas ao mesmo tempo
-- Adicionar/remover refeições planejadas
+### Consulta e acompanhamento
+- Livro de receitas com busca e ficha de consulta
+- Contagem de itens por período (direta ou com receitas/refeições)
+- Registros independentes do planejamento (refeição, receita ou comida especial)
 
-#### **3. Planejamento por Calendário**
-- Calendário interativo
-- Selecionar datas específicas
-- Atribuir receitas a datas
+### Nuvem (opcional)
+- Login/criação de conta, recuperação de senha e sincronização
+- Mesclagem por item, com carimbos de data e registro de exclusões
+- Sem conta configurada, tudo continua funcionando localmente
 
-#### **4. Visualizações**
-- 📅 **Semanal** - Tabela com dias da semana
-- 📆 **Mensal** - Múltiplas semanas
-- 📊 **Diária** - Refeições do dia
-- Alternar com **botões no topo**
+---
 
-#### **6. Armazenamento**
-- Dados salvos em localStorage
-- Funciona 100% offline
-- Persiste entre acessos
+## 🧪 Testes
+
+Os testes cobrem as partes puras: navegação de datas, mesclagem de sincronização
+e salvar/carregar do armazenamento local. Requer **Node.js 18+**.
+
+```bash
+npm test
+```
+
+Os testes ficam em `tests/` e não acessam o navegador nem o Supabase real.
 
 ---
 
 ## 🛠️ Tecnologia
 
-- **HTML5** - Estrutura
-- **CSS3** - Design responsivo
-- **JavaScript (ES6)** - Lógica
-- **LocalStorage** - Persistência
-- **Fetch API** - Carregamento de dados
+- HTML5, CSS3 e JavaScript (ES6), sem framework e sem bundler
+- `localStorage` para persistência local
+- Supabase (opcional) para conta e sincronização, carregado por CDN
+- Web App Manifest para instalação como PWA
 
-**Sem dependências externas!**
-
----
-
-## 📱 Como Usar
-
-### **Tela Inicial**
-- Abas/botões para navegar entre visualizações
-- Menu para gerenciar receitas
-
-### **Gerenciar Receitas**
-1. Clique em "Adicionar Receita"
-2. Preencha nome, tipo, categoria
-3. Adicione ingredientes e modo de preparo
-4. Salve
-
-### **Planejamento Semanal**
-1. Escolha a semana
-2. Clique no dia e refeição
-3. Selecione a receita
-4. Visualize na tabela
-
-### **Planejamento por Calendário**
-1. Clique no calendário
-2. Escolha uma data
-3. Selecione receita
-4. Confirme
+O SDK do Supabase é carregado com **versão fixa** (`2.45.4`) para evitar que uma
+atualização automática do CDN altere o comportamento do app.
 
 ---
 
-## 🎨 Design
-
-Inspirado nas imagens que você enviou:
-- Tabela semanal estilo cardápio
-- Layout limpo e responsivo
-- Cores warm (marrom, laranja, creme)
-- Fácil de ler e usar
-
----
-
-## 📚 Estrutura de Arquivos
+## 📚 Estrutura de arquivos
 
 ```
-cardapio/
-├── 📄 README.md (este arquivo)
-├── 📄 00_GUIA_COMPLETO.md (conceitos)
-├── 📄 01_GUIA_PRATICO.md (implementação)
-├── 📄 03_ROADMAP.md (aprendizado)
-│
-├── 💻 index.html (página)
-├── 🎨 css/style.css (estilos)
-├── ⚙️ js/app.js (lógica)
-│
-└── 📷 fotos/ (suas imagens)
+Aplicativo_cardapio/
+├── index.html                 # Estrutura e modais
+├── manifest.webmanifest       # Instalação como PWA
+├── package.json               # Script de testes
+├── css/
+│   └── style.css              # Estilos e layout responsivo
+├── js/
+│   ├── nucleo-cardapio.js     # Datas, normalização, storage e merge (puro)
+│   ├── gerenciador-listas.js  # Componente de categorias/tipos/tags
+│   ├── app.js                 # Estado, telas e fluxos do app
+│   ├── livro.js               # Livro de receitas
+│   └── supabase-config.js     # URL e chave do Supabase
+├── assets/icone/              # Ícones e favicon
+└── tests/                     # Testes do núcleo
 ```
+
+Os scripts são carregados na ordem: núcleo → gerenciador de listas → config da
+nuvem → app → livro. A versão dos assets fica em um único parâmetro `?v=` no
+`index.html`; ao publicar uma alteração, atualize esse valor nos `script`/`link`.
 
 ---
 
-## 💾 Dados e Estrutura
+## 💾 Dados e armazenamento
 
-### Receita:
+As chaves do localStorage seguem o prefixo `cardapio_` (por exemplo,
+`cardapio_receitas`, `cardapio_planejamentos` e `cardapio_tags`). O estado da
+nuvem fica em `cardapio_sync_meta`, incluindo as exclusões que precisam ser
+propagadas para outros aparelhos.
+
+### Receita (exemplo)
+
 ```javascript
 {
   id: "receita_001",
   nome: "Sopa de Legumes",
-  tipo: "Almoço",
-  categoria: "Salgado",
-  ingredientes: ["Cenoura", "Batata", "Água"],
-  modoPreparo: "Cozinhar...",
-  imagem: "fotos/sopa.jpg"
+  categoria: "Cremes e Sopas",
+  tipos: ["Almoço"],
+  tags: ["sem glúten"],
+  ingredientes: [
+    { alimentoId: "alimento_001", nome: "Cenoura", quantidade: "2", unidade: "un" }
+  ],
+  modoPreparo: "Cozinhar por 30 minutos.",
+  tempoPreparo: "30 minutos",
+  porcoes: 4,
+  dataCriacao: "2026-12-06T10:30:00.000Z"
 }
 ```
 
-### Planejamento:
+### Planejamento (exemplo)
+
 ```javascript
 {
   id: "plan_001",
-  receitaId: "receita_001",
-  data: "2024-01-15", // para calendário
-  dia: "segunda", // para semanal
-  semana: 1, // qual semana
-  refeicao: "Almoço"
+  grupo: "adulto",
+  itemTipo: "receita",
+  itemId: "receita_001",
+  data: "2026-12-06",
+  semana: 49,
+  dia: "domingo",
+  refeicao: "Almoço",
+  tipo: "calendario"
 }
 ```
 
-## 🎯 Próximos Passos
+---
 
-1. ✅ Leia este README
-2. ✅ Leia `00_GUIA_COMPLETO.md` (conceitos)
-3. ✅ Siga `01_GUIA_PRATICO.md` (implementação)
-4. ✅ Rode localmente e teste
-5. ✅ Customize conforme quiser
+## ☁️ Configurando a nuvem
+
+Os passos para criar a tabela e obter URL/chave estão em `SUPABASE_SETUP.md`.
+Sem essa configuração, o app permanece 100% local e o painel da nuvem informa
+que o recurso não está configurado.
 
 ---
 
-## 📞 Dúvidas?
+## 📌 Limitações conhecidas
 
-- Leia os guias
-- Veja comentários no código
-- Use DevTools (F12) para debugar
-
----
-
-## ✨ Bônus
-
-Ideias para expandir depois:
-- [ ] Integração com lista de compras
-- [ ] Sincronizar entre dispositivos
-- [ ] Receitas com imagens
-- [ ] Avaliação de receitas
-- [ ] Sugestões de cardápio automáticas
-- [ ] Exportar cardápio (PDF/imagem)
+- O localStorage é por navegador/aparelho; a sincronização só ocorre com conta.
+- O app depende da CDN do Supabase apenas quando a nuvem é usada; as demais
+  rotinas funcionam offline.
+- Os testes automatizados cobrem o núcleo (datas, merge e storage), não a
+  interação visual no navegador.
 
 ---
 
-**Pronto para começar?** 🚀
+## 📄 Guias
 
-Abra `00_GUIA_COMPLETO.md` →
+- `00_GUIA_COMPLETO.md` — conceitos e visão geral
+- `01_GUIA_PRATICO.md` — passo a passo de implementação
+- `SUPABASE_SETUP.md` — configuração da nuvem
