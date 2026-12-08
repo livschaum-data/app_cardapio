@@ -69,7 +69,7 @@
     }
 
     function normalizarCoresTiposCategorias(valor, fallback = null) {
-        const colecoes = ['tiposRefeicao', 'tiposUso', 'categorias', 'categoriasRefeicoes', 'categoriasAlimentos'];
+        const colecoes = ['tiposRefeicao', 'tiposUso', 'categorias', 'categoriasRefeicoes', 'categoriasAlimentos', 'tags'];
         const resultado = {};
 
         colecoes.forEach(colecao => {

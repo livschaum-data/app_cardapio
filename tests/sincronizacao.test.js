@@ -124,6 +124,19 @@ test('exclusao de categoria e tag limpa os vinculos das receitas', () => {
     assert.deepEqual(mesclado.receitas[0].tags, ['sem lactose']);
 });
 
+test('cores personalizadas de tags sao mescladas entre aparelhos', () => {
+    const locais = dadosBase({
+        coresTiposCategorias: { tags: { vegano: '#112233' } },
+    });
+    const remotos = dadosBase({
+        coresTiposCategorias: { tags: { 'sem lactose': '#445566' } },
+    });
+
+    const mesclado = nucleo.mesclarDadosCardapio(locais, remotos);
+    assert.equal(mesclado.coresTiposCategorias.tags.vegano, '#112233');
+    assert.equal(mesclado.coresTiposCategorias.tags['sem lactose'], '#445566');
+});
+
 test('mescla os registros de exclusao dos dois lados', () => {
     const local = { deletados: { receitas: { r1: diasAtras(2) } } };
     const remoto = { deletados: { receitas: { r2: diasAtras(1) } } };

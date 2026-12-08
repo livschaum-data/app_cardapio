@@ -107,8 +107,10 @@ test('cores sao normalizadas ao carregar', () => {
     const armazenamento = criarArmazenamento();
     armazenamento.setItem('cardapio_cores_tipos_categorias', JSON.stringify({
         categorias: { 'Proteínas': 'E23D4F' },
+        tags: { 'Sem Glúten': '3A86FF' },
     }));
 
     const carregados = nucleo.carregarDadosLocais(armazenamento, padroes);
     assert.equal(carregados.coresTiposCategorias.categorias.proteinas, '#e23d4f');
+    assert.equal(carregados.coresTiposCategorias.tags['sem gluten'], '#3a86ff');
 });

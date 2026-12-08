@@ -82,13 +82,14 @@ const app = {
     // Categorias customizaveis de alimentos
     categoriasAlimentos: ['Fruta', 'Legume', 'Verdura', 'Proteina', 'Carboidrato', 'Laticinio', 'Bebida', 'Tempero', 'Grao', 'Oleaginosa'],
 
-    // Cores customizaveis de tipos e categorias
+    // Cores customizaveis de tipos, categorias e tags
     coresTiposCategorias: {
         tiposRefeicao: {},
         tiposUso: {},
         categorias: {},
         categoriasRefeicoes: {},
         categoriasAlimentos: {},
+        tags: {},
     },
     configuracoesAtualizadasEm: null,
 
@@ -1170,6 +1171,14 @@ const CORES_CATEGORIAS_ALIMENTO = {
     oleaginosa: '#7d4f2a',
 };
 
+// Paleta rapida do seletor de cores de categorias, tipos e tags
+const PALETA_CORES_CONFIGURAVEIS = [
+    '#e23d4f', '#e84949', '#f7b928', '#e9963d',
+    '#27c83f', '#0d7f4b', '#1f9d8b', '#2aa8d8',
+    '#3a86ff', '#6542f5', '#9b51e0', '#ff2b75',
+    '#8a5a44', '#7d6b5d', '#6c757d', '#2f2f2f',
+];
+
 function gerarCorCategoria(nome, tipo = 'receita') {
     const colecao = tipo === 'alimento'
         ? 'categoriasAlimentos'
@@ -1178,7 +1187,10 @@ function gerarCorCategoria(nome, tipo = 'receita') {
             : 'categorias';
     const corCustomizada = obterCorCustomizada(colecao, nome);
     if (corCustomizada) return corCustomizada;
+    return gerarCorCategoriaAutomatica(nome, tipo);
+}
 
+function gerarCorCategoriaAutomatica(nome, tipo = 'receita') {
     const chave = chaveCategoria(nome);
     const paleta = tipo === 'alimento' ? CORES_CATEGORIAS_ALIMENTO : CORES_CATEGORIAS_RECEITA;
     if (paleta[chave]) return paleta[chave];
@@ -1216,7 +1228,7 @@ function hslParaHex(h, s, l) {
 function gerarCorTipo(nome, colecao = 'tiposRefeicao') {
     const corCustomizada = obterCorCustomizada(colecao, nome);
     if (corCustomizada) return corCustomizada;
-    return gerarCorCategoria(nome, 'receita');
+    return gerarCorCategoriaAutomatica(nome, 'receita');
 }
 
 function obterCorCustomizada(colecao, nome) {
@@ -1256,11 +1268,7 @@ function moverItemConfiguravel(colecao, indice, direcao, callbackRender) {
     callbackRender?.();
 }
 
-function alterarCorConfiguravel(colecao, nome, cor, callbackRender) {
-    definirCorCustomizada(colecao, nome, cor);
-    marcarConfiguracoesAlteradas();
-    salvarDados();
-    callbackRender?.();
+function propagarAlteracaoCorConfiguravel() {
     renderizarReceitas();
     renderizarRefeicoes();
     renderizarAlimentos();
@@ -1269,6 +1277,27 @@ function alterarCorConfiguravel(colecao, nome, cor, callbackRender) {
     renderizarDiaria();
     renderizarCalendario();
     renderizarReceitasModalSelecao();
+    atualizarSelectTags();
+    atualizarSelectTagsAlimento();
+    atualizarSelectTagsRefeicao();
+    renderizarTags();
+}
+
+function alterarCorConfiguravel(colecao, nome, cor, callbackRender) {
+    definirCorCustomizada(colecao, nome, cor);
+    marcarConfiguracoesAlteradas();
+    salvarDados();
+    callbackRender?.();
+    propagarAlteracaoCorConfiguravel();
+}
+
+function removerCorConfiguravel(colecao, nome, callbackRender) {
+    if (!obterCorCustomizada(colecao, nome)) return;
+    removerCorCustomizada(colecao, nome);
+    marcarConfiguracoesAlteradas();
+    salvarDados();
+    callbackRender?.();
+    propagarAlteracaoCorConfiguravel();
 }
 
 function renderizarAcoesOrdemConfiguravel(colecao, indice, total, callbackRender) {
@@ -1279,19 +1308,223 @@ function renderizarAcoesOrdemConfiguravel(colecao, indice, total, callbackRender
     `;
 }
 
+function obterCorConfiguravel(colecao, nome, tipoVisual) {
+    if (colecao === 'tags') return gerarCorTag(nome);
+    if (String(colecao).startsWith('categorias')) return gerarCorCategoria(nome, tipoVisual);
+    return gerarCorTipo(nome, colecao);
+}
+
+function obterCorAutomaticaConfiguravel(colecao, nome, tipoVisual) {
+    if (colecao === 'tags') return gerarCorTagAutomatica(nome);
+    if (String(colecao).startsWith('categorias')) return gerarCorCategoriaAutomatica(nome, tipoVisual);
+    return gerarCorCategoriaAutomatica(nome, 'receita');
+}
+
 function renderizarControleCorConfiguravel(colecao, nome, tipoVisual, callbackRender) {
-    const cor = colecao.startsWith('categorias')
-        ? gerarCorCategoria(nome, tipoVisual)
-        : gerarCorTipo(nome, colecao);
-    const callback = callbackRender.name;
+    const cor = obterCorConfiguravel(colecao, nome, tipoVisual);
+    const personalizada = Boolean(obterCorCustomizada(colecao, nome));
+    const callback = callbackRender?.name || '';
 
     return `
-        <label class="controle-cor-configuravel" title="Alterar cor">
+        <button type="button" class="seletor-cor-gatilho${personalizada ? ' cor-personalizada' : ''}"
+            title="${personalizada ? 'Cor personalizada' : 'Escolher cor'}"
+            aria-label="Escolher cor de ${escaparHtml(nome)}"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            data-cor-gatilho
+            data-colecao="${escaparHtml(colecao)}"
+            data-nome="${escaparHtml(nome)}"
+            data-tipo-visual="${escaparHtml(tipoVisual || '')}"
+            data-callback="${escaparHtml(callback)}">
             <span class="amostra-cor" style="--cor-configuravel:${cor};"></span>
-            <input type="color" value="${cor}" onchange="alterarCorConfiguravel('${colecao}', '${escaparAtributoJs(nome)}', this.value, ${callback})">
-        </label>
+            <span class="seletor-cor-ponta" aria-hidden="true"></span>
+        </button>
     `;
 }
+
+let paletaCoresConfiguraveis = null;
+let gatilhoPaletaCoresAtual = null;
+
+function obterPaletaCoresConfiguraveis() {
+    if (paletaCoresConfiguraveis && paletaCoresConfiguraveis.isConnected) {
+        return paletaCoresConfiguraveis;
+    }
+
+    paletaCoresConfiguraveis = document.createElement('div');
+    paletaCoresConfiguraveis.className = 'paleta-cores-configuraveis';
+    paletaCoresConfiguraveis.setAttribute('role', 'dialog');
+    paletaCoresConfiguraveis.setAttribute('aria-label', 'Escolher cor');
+    paletaCoresConfiguraveis.hidden = true;
+    document.body.appendChild(paletaCoresConfiguraveis);
+    return paletaCoresConfiguraveis;
+}
+
+function obterCallbackRenderConfiguravel(nome) {
+    if (!nome) return null;
+    const callback = window[nome];
+    return typeof callback === 'function' ? callback : null;
+}
+
+function restaurarFocoSeletorCor(colecao, nome) {
+    const gatilho = Array.from(document.querySelectorAll('[data-cor-gatilho]'))
+        .find(elemento => elemento.dataset.colecao === colecao && elemento.dataset.nome === nome);
+    gatilho?.focus({ preventScroll: true });
+}
+
+function fecharPaletaCoresConfiguraveis() {
+    if (paletaCoresConfiguraveis) paletaCoresConfiguraveis.hidden = true;
+    if (gatilhoPaletaCoresAtual) {
+        gatilhoPaletaCoresAtual.setAttribute('aria-expanded', 'false');
+        gatilhoPaletaCoresAtual = null;
+    }
+}
+
+function posicionarPaletaCoresConfiguraveis(gatilho) {
+    const paleta = paletaCoresConfiguraveis;
+    if (!paleta) return;
+
+    const margem = 8;
+    const rect = gatilho.getBoundingClientRect();
+    const largura = paleta.offsetWidth;
+    const altura = paleta.offsetHeight;
+    let esquerda = rect.right - largura;
+    let topo = rect.bottom + 8;
+
+    esquerda = Math.max(margem, Math.min(esquerda, window.innerWidth - largura - margem));
+    if (topo + altura > window.innerHeight - margem) {
+        topo = Math.max(margem, rect.top - altura - 8);
+    }
+
+    paleta.style.left = `${Math.round(esquerda)}px`;
+    paleta.style.top = `${Math.round(topo)}px`;
+}
+
+function abrirPaletaCoresConfiguraveis(gatilho) {
+    fecharPaletaCoresConfiguraveis();
+
+    const paleta = obterPaletaCoresConfiguraveis();
+    const modal = obterModalAberto();
+    const destino = modal || document.body;
+    if (paleta.parentElement !== destino) destino.appendChild(paleta);
+
+    const colecao = gatilho.dataset.colecao || '';
+    const nome = gatilho.dataset.nome || '';
+    const tipoVisual = gatilho.dataset.tipoVisual || '';
+    const corAtual = obterCorConfiguravel(colecao, nome, tipoVisual);
+    const corAutomatica = obterCorAutomaticaConfiguravel(colecao, nome, tipoVisual);
+    const personalizada = Boolean(obterCorCustomizada(colecao, nome));
+
+    paleta.dataset.colecao = colecao;
+    paleta.dataset.nome = nome;
+    paleta.dataset.tipoVisual = tipoVisual;
+    paleta.dataset.callback = gatilho.dataset.callback || '';
+    paleta.innerHTML = `
+        <p class="paleta-cores-titulo">Cor de <strong>${escaparHtml(nome)}</strong></p>
+        <div class="paleta-cores-grade">
+            ${PALETA_CORES_CONFIGURAVEIS.map(cor => `
+                <button type="button" class="paleta-cor${personalizada && cor === corAtual ? ' selecionada' : ''}"
+                    style="--cor-paleta:${cor};" data-cor-paleta="${cor}"
+                    title="${cor}" aria-label="Usar cor ${cor}"></button>
+            `).join('')}
+        </div>
+        <label class="paleta-cores-personalizada">
+            <span>Outra cor</span>
+            <input type="color" value="${corAtual}" data-cor-personalizada aria-label="Escolher outra cor">
+        </label>
+        <button type="button" class="paleta-cores-automatica${personalizada ? '' : ' selecionada'}" data-cor-automatica>
+            <span class="amostra-cor" style="--cor-configuravel:${corAutomatica};"></span>
+            Usar cor automática
+        </button>
+    `;
+
+    gatilhoPaletaCoresAtual = gatilho;
+    gatilho.setAttribute('aria-expanded', 'true');
+    paleta.hidden = false;
+    posicionarPaletaCoresConfiguraveis(gatilho);
+}
+
+function aplicarCorConfiguravelDaPaleta(cor) {
+    const paleta = paletaCoresConfiguraveis;
+    if (!paleta) return;
+
+    const colecao = paleta.dataset.colecao;
+    const nome = paleta.dataset.nome;
+    const callback = obterCallbackRenderConfiguravel(paleta.dataset.callback);
+    fecharPaletaCoresConfiguraveis();
+    alterarCorConfiguravel(colecao, nome, cor, callback);
+    restaurarFocoSeletorCor(colecao, nome);
+}
+
+document.addEventListener('click', evento => {
+    const gatilho = evento.target.closest('[data-cor-gatilho]');
+    if (gatilho) {
+        evento.preventDefault();
+        if (gatilhoPaletaCoresAtual === gatilho) {
+            fecharPaletaCoresConfiguraveis();
+        } else {
+            abrirPaletaCoresConfiguraveis(gatilho);
+        }
+        return;
+    }
+
+    const paleta = paletaCoresConfiguraveis;
+    if (!paleta || paleta.hidden) return;
+
+    if (paleta.contains(evento.target)) {
+        const opcao = evento.target.closest('[data-cor-paleta]');
+        if (opcao) {
+            aplicarCorConfiguravelDaPaleta(opcao.dataset.corPaleta);
+            return;
+        }
+
+        const automatica = evento.target.closest('[data-cor-automatica]');
+        if (automatica) {
+            const callback = obterCallbackRenderConfiguravel(paleta.dataset.callback);
+            const colecao = paleta.dataset.colecao;
+            const nome = paleta.dataset.nome;
+            fecharPaletaCoresConfiguraveis();
+            removerCorConfiguravel(colecao, nome, callback);
+            restaurarFocoSeletorCor(colecao, nome);
+        }
+        return;
+    }
+
+    fecharPaletaCoresConfiguraveis();
+});
+
+document.addEventListener('input', evento => {
+    const input = evento.target.closest('[data-cor-personalizada]');
+    const paleta = paletaCoresConfiguraveis;
+    if (!input || !paleta || paleta.hidden) return;
+
+    const gatilho = gatilhoPaletaCoresAtual;
+    gatilho?.querySelector('.amostra-cor')?.style.setProperty('--cor-configuravel', input.value);
+    paleta.querySelectorAll('[data-cor-paleta]').forEach(botao => {
+        botao.classList.toggle('selecionada', botao.dataset.corPaleta === input.value.toLowerCase());
+    });
+    paleta.querySelector('[data-cor-automatica]')?.classList.remove('selecionada');
+});
+
+document.addEventListener('change', evento => {
+    const input = evento.target.closest('[data-cor-personalizada]');
+    const paleta = paletaCoresConfiguraveis;
+    if (!input || !paleta || paleta.hidden) return;
+    aplicarCorConfiguravelDaPaleta(input.value);
+});
+
+document.addEventListener('keydown', evento => {
+    if (evento.key !== 'Escape') return;
+    const paleta = paletaCoresConfiguraveis;
+    if (!paleta || paleta.hidden) return;
+
+    // Fecha apenas a paleta, sem fechar tambem o modal que esta aberto.
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    fecharPaletaCoresConfiguraveis();
+});
+
+window.addEventListener('resize', fecharPaletaCoresConfiguraveis);
+window.addEventListener('scroll', fecharPaletaCoresConfiguraveis, true);
 
 function escaparAtributoJs(valor) {
     return escaparHtml(String(valor || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
@@ -3726,6 +3959,12 @@ function renderizarBadgesTags(receita) {
 }
 
 function gerarCorTag(tag) {
+    const corCustomizada = obterCorCustomizada('tags', tag);
+    if (corCustomizada) return corCustomizada;
+    return gerarCorTagAutomatica(tag);
+}
+
+function gerarCorTagAutomatica(tag) {
     const cores = [
         '#8B4513',
         '#2f6f5e',
@@ -5060,6 +5299,8 @@ const gerenciadorTags = window.GerenciadorListas.criar({
     inputId: 'nova-tag',
     containerId: 'lista-tags',
     permiteEdicao: true,
+    colecaoCor: 'tags',
+    marcarConfiguracoes: marcarConfiguracoesAlteradas,
     normalizar: normalizarTags,
     mensagens: {
         vazio: 'Digite uma tag!',
@@ -5068,6 +5309,9 @@ const gerenciadorTags = window.GerenciadorListas.criar({
         promptEdicao: 'Novo nome da tag:',
     },
     renderNome: tag => renderizarBadgeTag(tag),
+    renderControles: tag => `
+        ${renderizarControleCorConfiguravel('tags', tag, 'tag', renderizarTags)}
+    `,
     estaEmUso: tag => app.receitas.some(receita => obterTagsReceita(receita).includes(tag)) ||
         app.alimentos.some(alimento => obterTagsReceita(alimento).includes(tag)) ||
         app.refeicoes.some(refeicao => obterTagsReceita(refeicao).includes(tag)),
@@ -5358,7 +5602,7 @@ const gerenciadorTiposRefeicao = window.GerenciadorListas.criar({
     colecao: 'tiposRefeicao',
     inputId: 'novo-tipo-refeicao',
     containerId: 'lista-tipos-refeicao',
-    permiteEdicao: false,
+    permiteEdicao: true,
     colecaoCor: 'tiposRefeicao',
     duplicadoCaseSensitive: true,
     marcarConfiguracoes: marcarConfiguracoesAlteradas,
@@ -5369,6 +5613,7 @@ const gerenciadorTiposRefeicao = window.GerenciadorListas.criar({
         vazio: 'Digite um tipo de refeicao!',
         duplicado: 'Este tipo já existe!',
         vazioLista: 'Nenhum tipo cadastrado.',
+        promptEdicao: 'Novo nome do tipo de refeição:',
     },
     renderNome: tipo => {
         const cor = gerarCorTipo(tipo, 'tiposRefeicao');
@@ -5379,18 +5624,82 @@ const gerenciadorTiposRefeicao = window.GerenciadorListas.criar({
         ${renderizarControleCorConfiguravel('tiposRefeicao', tipo, 'receita', renderizarTiposRefeicao)}
         ${renderizarAcoesOrdemConfiguravel('tiposRefeicao', indice, total, renderizarAposAlterarTiposRefeicao)}
     `,
+    estaEmUso: tipo =>
+        app.receitas.some(receita => obterTiposReceita(receita).includes(tipo)) ||
+        app.refeicoes.some(refeicao => obterTiposReceita(refeicao).includes(tipo)) ||
+        app.planejamentos.some(plano => plano.tipo !== 'mensal' && plano.refeicao === tipo),
+    mensagemUsado: tipo => `Remover "${tipo}"? As receitas e refeições perderão este tipo e os itens planejados nele também serão removidos.`,
+    mensagemRemover: tipo => `Remover "${tipo}"?`,
+    aoEditar: (tipoAtual, tipoNovo) => {
+        const agora = new Date().toISOString();
+
+        const renomearNosItens = item => {
+            let alterou = false;
+            if (Array.isArray(item.tipos) && item.tipos.includes(tipoAtual)) {
+                item.tipos = item.tipos.map(tipo => tipo === tipoAtual ? tipoNovo : tipo);
+                alterou = true;
+            }
+            if (item.tipo === tipoAtual) {
+                item.tipo = tipoNovo;
+                alterou = true;
+            }
+            if (alterou) item.dataAtualizacao = agora;
+        };
+
+        app.receitas.forEach(renomearNosItens);
+        app.refeicoes.forEach(renomearNosItens);
+
+        app.planejamentos.forEach(plano => {
+            if (plano.tipo !== 'mensal' && plano.refeicao === tipoAtual) {
+                plano.refeicao = tipoNovo;
+                plano.dataAtualizacao = agora;
+            }
+        });
+    },
+    aoRemover: tipo => {
+        const agora = new Date().toISOString();
+
+        const removerDosItens = item => {
+            let alterou = false;
+            if (Array.isArray(item.tipos) && item.tipos.includes(tipo)) {
+                item.tipos = item.tipos.filter(outroTipo => outroTipo !== tipo);
+                alterou = true;
+            }
+            if (item.tipo === tipo) {
+                item.tipo = Array.isArray(item.tipos) && item.tipos.length ? item.tipos[0] : '';
+                alterou = true;
+            }
+            if (alterou) item.dataAtualizacao = agora;
+        };
+
+        app.receitas.forEach(removerDosItens);
+        app.refeicoes.forEach(removerDosItens);
+
+        const planosRemovidos = app.planejamentos.filter(plano =>
+            plano.tipo !== 'mensal' &&
+            !planejamentoEhNotaDia(plano) &&
+            !planejamentoEhNotaSemana(plano) &&
+            plano.refeicao === tipo
+        );
+        planosRemovidos.forEach(plano => registrarExclusao('planejamentos', chavePlanejamento(plano)));
+        if (planosRemovidos.length) {
+            app.planejamentos = app.planejamentos.filter(plano => !planosRemovidos.includes(plano));
+        }
+    },
     aposAdicionar: () => {
         atualizarSelectTipos();
         atualizarSelectTiposRefeicaoComposta();
     },
-    aposRemover: () => {
-        atualizarSelectTipos();
-        atualizarSelectTiposRefeicaoComposta();
-    },
+    aposEditar: renderizarAposAlterarTiposRefeicao,
+    aposRemover: renderizarAposAlterarTiposRefeicao,
 });
 
 function adicionarTipoRefeicao() {
     gerenciadorTiposRefeicao.adicionar();
+}
+
+function editarTipoRefeicao(tipoAtual) {
+    gerenciadorTiposRefeicao.editar(tipoAtual);
 }
 
 function removerTipoRefeicao(tipo) {
@@ -5411,6 +5720,7 @@ function renderizarAposAlterarTiposRefeicao() {
     renderizarReceitas();
     renderizarRefeicoes();
     renderizarReceitasModalSelecao();
+    renderizarContagemAlimentos();
 }
 
 function atualizarSelectTipos(tiposSelecionados = []) {
