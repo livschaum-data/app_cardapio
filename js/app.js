@@ -5929,51 +5929,74 @@ function abrirModalRegistroComData(data) {
     if (campoData) campoData.value = data;
 }
 
+function obterNomeItemRegistro(tipo, itemId) {
+    const colecao = tipo === 'receita' ? app.receitas : app.refeicoes;
+    const item = (Array.isArray(colecao) ? colecao : [])
+        .find(candidato => String(candidato?.id) === String(itemId));
+    if (item?.nome) return String(item.nome).trim();
+
+    // O cadastro pode ter mudado com o modal aberto (sincronizacao na nuvem).
+    // Nesse caso o texto da opcao selecionada ainda representa o que o usuario viu.
+    const select = document.getElementById(tipo === 'receita' ? 'registro-receita' : 'registro-refeicao');
+    const opcao = select?.selectedOptions?.[0];
+    return select?.value ? String(opcao?.textContent || '').trim() : '';
+}
+
 function salvarRegistro(evento) {
-    evento.preventDefault();
-    const tipo = document.getElementById('registro-tipo').value;
-    const data = document.getElementById('registro-data').value;
-    let itemId = '';
-    let nome = '';
-    if (tipo === 'refeicao') {
-        itemId = document.getElementById('registro-refeicao').value;
-        nome = app.refeicoes.find(item => item.id === itemId)?.nome || '';
-    } else if (tipo === 'receita') {
-        itemId = document.getElementById('registro-receita').value;
-        nome = app.receitas.find(item => item.id === itemId)?.nome || '';
-    } else {
-        nome = document.getElementById('registro-especial').value.trim();
+    // Tambem chamada pelo clique do botao: impedir o envio nativo do formulario
+    // garante que o salvamento nao dependa do evento "submit" do navegador.
+    if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
+
+    try {
+        const tipo = document.getElementById('registro-tipo').value;
+        const data = document.getElementById('registro-data').value;
+        if (!Array.isArray(app.historico)) app.historico = [];
+        let itemId = '';
+        let nome = '';
+        if (tipo === 'refeicao') {
+            itemId = document.getElementById('registro-refeicao').value;
+            nome = obterNomeItemRegistro('refeicao', itemId);
+        } else if (tipo === 'receita') {
+            itemId = document.getElementById('registro-receita').value;
+            nome = obterNomeItemRegistro('receita', itemId);
+        } else {
+            nome = document.getElementById('registro-especial').value.trim();
+        }
+        if (!data || !nome) {
+            alert(tipo === 'especial' ? 'Descreva o que aconteceu.' : 'Selecione um item para registrar.');
+            return;
+        }
+        const id = document.getElementById('registro-id').value || gerarIdRegistro();
+        const indice = app.historico.findIndex(item => item.id === id);
+        const registroExistente = indice >= 0 ? app.historico[indice] : null;
+        const agora = new Date().toISOString();
+        const registro = {
+            id,
+            data,
+            tipo,
+            itemId,
+            nome,
+            observacao: document.getElementById('registro-observacao').value.trim(),
+            criadoEm: registroExistente?.criadoEm || agora,
+            atualizadoEm: agora,
+        };
+        if (indice >= 0) app.historico[indice] = { ...app.historico[indice], ...registro };
+        else app.historico.push(registro);
+        removerExclusao('historico', chaveHistorico(registro));
+        salvarDados();
+        fecharModal('modal-registro');
+        app.registrosAno = criarDataLocal(data).getFullYear();
+        app.registrosMes = criarDataLocal(data).getMonth();
+        if (app.registroItemAtual) {
+            app.registroItemAtual = { tipo, itemId, nome };
+        }
+        renderizarRegistros();
+        mostrarAvisoTemporario(registroExistente ? 'Registro atualizado.' : 'Registro salvo.');
+    } catch (error) {
+        // Falhas silenciosas deixavam o modal aberto sem nenhum aviso ao usuario.
+        console.error('Erro ao salvar registro:', error);
+        alert(`Não foi possível salvar o registro. ${error?.message || error}`);
     }
-    if (!data || !nome) {
-        alert(tipo === 'especial' ? 'Descreva o que aconteceu.' : 'Selecione um item para registrar.');
-        return;
-    }
-    const id = document.getElementById('registro-id').value || gerarIdRegistro();
-    const indice = app.historico.findIndex(item => item.id === id);
-    const registroExistente = indice >= 0 ? app.historico[indice] : null;
-    const agora = new Date().toISOString();
-    const registro = {
-        id,
-        data,
-        tipo,
-        itemId,
-        nome,
-        observacao: document.getElementById('registro-observacao').value.trim(),
-        criadoEm: registroExistente?.criadoEm || agora,
-        atualizadoEm: agora,
-    };
-    if (indice >= 0) app.historico[indice] = { ...app.historico[indice], ...registro };
-    else app.historico.push(registro);
-    removerExclusao('historico', chaveHistorico(registro));
-    salvarDados();
-    fecharModal('modal-registro');
-    app.registrosAno = criarDataLocal(data).getFullYear();
-    app.registrosMes = criarDataLocal(data).getMonth();
-    if (app.registroItemAtual) {
-        app.registroItemAtual = { tipo, itemId, nome };
-    }
-    renderizarRegistros();
-    mostrarAvisoTemporario(registroExistente ? 'Registro atualizado.' : 'Registro salvo.');
 }
 
 function alternarModoRegistros(modo) {
