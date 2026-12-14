@@ -568,7 +568,16 @@ function configurarEventosNuvem() {
     eventos.forEach(([id, acao]) => {
         const botao = document.getElementById(id);
         if (!botao || botao.dataset.eventoConfigurado === 'true') return;
-        botao.addEventListener('click', acao);
+        botao.addEventListener('click', () => {
+            // Acoes da nuvem sao assincronas: sem o catch, uma falha ficava
+            // apenas como promessa rejeitada e o usuario nao via nada.
+            Promise.resolve()
+                .then(acao)
+                .catch(error => {
+                    console.error(`Erro na acao da nuvem (${id}):`, error);
+                    atualizarStatusNuvem('erro', error?.message || 'Falha na conexao com a nuvem');
+                });
+        });
         botao.dataset.eventoConfigurado = 'true';
     });
 
@@ -1264,7 +1273,7 @@ function moverItemConfiguravel(colecao, indice, direcao, callbackRender) {
 
     [lista[indice], lista[novoIndice]] = [lista[novoIndice], lista[indice]];
     marcarConfiguracoesAlteradas();
-    salvarDados();
+    salvarDadosComAviso('Não foi possível salvar a nova ordem.');
     callbackRender?.();
 }
 
@@ -1286,7 +1295,7 @@ function propagarAlteracaoCorConfiguravel() {
 function alterarCorConfiguravel(colecao, nome, cor, callbackRender) {
     definirCorCustomizada(colecao, nome, cor);
     marcarConfiguracoesAlteradas();
-    salvarDados();
+    salvarDadosComAviso('Não foi possível salvar a cor.');
     callbackRender?.();
     propagarAlteracaoCorConfiguravel();
 }
@@ -1295,7 +1304,7 @@ function removerCorConfiguravel(colecao, nome, callbackRender) {
     if (!obterCorCustomizada(colecao, nome)) return;
     removerCorCustomizada(colecao, nome);
     marcarConfiguracoesAlteradas();
-    salvarDados();
+    salvarDadosComAviso('Não foi possível salvar a cor.');
     callbackRender?.();
     propagarAlteracaoCorConfiguravel();
 }
@@ -2030,6 +2039,19 @@ function salvarDados() {
 
     agendarSincronizacaoAposAlteracao();
     console.log('Dados salvos localmente.');
+}
+
+// Acoes que alteram dados devem avisar quando o armazenamento falhar;
+// caso contrario o usuario ve o clique "nao fazer nada".
+function salvarDadosComAviso(mensagemFalha = 'Não foi possível salvar a alteração.') {
+    try {
+        salvarDados();
+        return true;
+    } catch (error) {
+        console.error(mensagemFalha, error);
+        alert(`${mensagemFalha} ${error?.message || error}`);
+        return false;
+    }
 }
 
 function erroQuotaLocalStorage(error) {
@@ -2786,16 +2808,16 @@ function criarItemParaPlanejamento(itemTipo) {
     fecharModal('modal-selecionar-receita');
 
     if (itemTipo === 'alimento') {
-        abrirModalAlimento();
+        abrirModalAlimento('', true);
         return;
     }
 
     if (itemTipo === 'refeicao') {
-        abrirModalRefeicao();
+        abrirModalRefeicao('', true);
         return;
     }
 
-    abrirModalReceita();
+    abrirModalReceita(true);
 }
 
 function reabrirSelecaoPlanejamentoAposCadastro() {
@@ -2830,9 +2852,10 @@ function renderizarReceitasModalSelecao() {
     lista.innerHTML = '';
 
     if (normalizarDadosAlimentos()) {
-        marcarDadosAlterados();
-        salvarDadosLocais();
-        salvarDadosSupabase();
+        salvarDadosComAviso('Não foi possível salvar os dados normalizados.');
+        salvarDadosSupabase().catch(error => {
+            console.error('Erro ao salvar dados normalizados na nuvem:', error);
+        });
     }
 
     if (app.receitas.length === 0 && app.refeicoes.length === 0 && app.alimentos.length === 0) {
@@ -3061,7 +3084,7 @@ function removerPlanejamento(id) {
         const plano = app.planejamentos.find(p => p.id === id);
         if (plano) registrarExclusao('planejamentos', chavePlanejamento(plano));
         app.planejamentos = app.planejamentos.filter(p => p.id !== id);
-        salvarDados();
+        salvarDadosComAviso('Não foi possível salvar a remoção.');
         renderizarTudoAposSync();
     }
 }
@@ -3866,7 +3889,9 @@ function irParaMesCalendarioAtual() {
 /* ==================== RECEITAS ====================
    Gerenciar receitas */
 
-function abrirModalReceita() {
+function abrirModalReceita(dePlanejamento = false) {
+    // Fora do fluxo do planejamento, nao deve reabrir a selecao de item depois de salvar.
+    if (!dePlanejamento) window.reabrirSelecaoAposCadastro = false;
     // Limpar formulario
     document.getElementById('form-receita').reset();
     document.getElementById('form-receita').dataset.receitaId = '';
@@ -4175,6 +4200,8 @@ function editarReceita(id) {
     const receita = buscarReceita(id);
     if (!receita) return;
 
+    // Edicao pelo cadastro nao deve manter a reabertura do planejamento.
+    window.reabrirSelecaoAposCadastro = false;
     document.getElementById('form-receita').dataset.receitaId = id;
     document.getElementById('nome-receita').value = receita.nome;
     atualizarSelectTipos(obterTiposReceita(receita));
@@ -4208,7 +4235,7 @@ function deletarReceita(id) {
             }
         });
         app.planejamentos = app.planejamentos.filter(p => !(obterTipoItemPlano(p) === 'receita' && obterItemIdPlano(p) === id));
-        salvarDados();
+        salvarDadosComAviso('Não foi possível salvar a exclusão.');
         renderizarTudoAposSync();
     }
 }
@@ -4298,10 +4325,12 @@ function buscarReceitasModal() {
 /* ==================== REFEICOES ====================
    Gerenciar refeicoes compostas por receitas e/ou alimentos */
 
-function abrirModalRefeicao(id = '') {
+function abrirModalRefeicao(id = '', dePlanejamento = false) {
     const form = document.getElementById('form-refeicao');
     if (!form) return;
 
+    // Fora do fluxo do planejamento, nao deve reabrir a selecao de item depois de salvar.
+    if (!dePlanejamento) window.reabrirSelecaoAposCadastro = false;
     form.reset();
     form.dataset.refeicaoId = id;
     document.querySelector('#modal-refeicao h2').textContent = id ? 'Editar Refeicao' : 'Nova Refeicao';
@@ -4493,49 +4522,61 @@ function formatarItemRefeicao(item) {
 }
 
 function salvarRefeicao(evento) {
-    evento.preventDefault();
+    // Tambem chamada pelo clique do botao: nao depender do evento "submit" do navegador.
+    if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
 
-    const tiposSelecionados = obterTiposSelecionadosRefeicao();
-    const itens = obterItensSelecionadosRefeicao();
-    const form = document.getElementById('form-refeicao');
-    const id = form.dataset.refeicaoId || `refeicao_${Date.now()}`;
-    const existente = app.refeicoes.find(item => item.id === id);
-    const agora = new Date().toISOString();
-    const refeicao = {
-        id,
-        nome: document.getElementById('nome-refeicao-composta').value.trim(),
-        tipo: tiposSelecionados[0] || '',
-        tipos: tiposSelecionados,
-        categoria: document.getElementById('categoria-refeicao-composta').value,
-        tags: obterTagsSelecionadasRefeicao(),
-        itens,
-        observacoes: document.getElementById('observacoes-refeicao').value.trim(),
-        dataCriacao: existente?.dataCriacao || agora,
-        dataAtualizacao: agora,
-    };
+    try {
+        const form = document.getElementById('form-refeicao');
+        if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) return;
 
-    if (!refeicao.nome) {
-        alert('Digite o nome da refeicao.');
-        return;
+        const tiposSelecionados = obterTiposSelecionadosRefeicao();
+        const itens = obterItensSelecionadosRefeicao();
+        if (!Array.isArray(app.refeicoes)) app.refeicoes = [];
+        const id = form.dataset.refeicaoId || `refeicao_${Date.now()}`;
+        const existente = app.refeicoes.find(item => item.id === id);
+        const agora = new Date().toISOString();
+        const refeicao = {
+            id,
+            nome: document.getElementById('nome-refeicao-composta').value.trim(),
+            tipo: tiposSelecionados[0] || '',
+            tipos: tiposSelecionados,
+            categoria: document.getElementById('categoria-refeicao-composta').value,
+            tags: obterTagsSelecionadasRefeicao(),
+            itens,
+            observacoes: document.getElementById('observacoes-refeicao').value.trim(),
+            dataCriacao: existente?.dataCriacao || agora,
+            dataAtualizacao: agora,
+        };
+
+        if (!refeicao.nome) {
+            alert('Digite o nome da refeição.');
+            document.getElementById('nome-refeicao-composta').focus();
+            return;
+        }
+
+        const indice = app.refeicoes.findIndex(item => item.id === id);
+        if (indice >= 0) {
+            app.refeicoes[indice] = refeicao;
+        } else {
+            app.refeicoes.push(refeicao);
+            removerExclusao('refeicoes', chaveRefeicao(refeicao));
+        }
+        if (refeicao.categoria) removerExclusao('categoriasRefeicoes', normalizarNomeAlimento(refeicao.categoria));
+        refeicao.tags.forEach(tag => removerExclusao('tags', normalizarNomeAlimento(tag)));
+        refeicao.tipos.forEach(tipo => removerExclusao('tiposRefeicao', normalizarNomeAlimento(tipo)));
+
+        salvarDados();
+        fecharModal('modal-refeicao');
+        normalizarCategoriasRefeicoes();
+        normalizarTags();
+        renderizarTudoAposSync();
+        mostrarAvisoTemporario(existente ? 'Refeição atualizada.' : 'Refeição cadastrada com sucesso.');
+        reabrirSelecaoPlanejamentoAposCadastro();
+    } catch (error) {
+        // Sem isto, uma falha deixava o modal aberto sem nenhum aviso.
+        console.error('Erro ao salvar refeição:', error);
+        alert(`Não foi possível salvar a refeição. ${error?.message || error}`);
     }
-
-    const indice = app.refeicoes.findIndex(item => item.id === id);
-    if (indice >= 0) {
-        app.refeicoes[indice] = refeicao;
-    } else {
-        app.refeicoes.push(refeicao);
-        removerExclusao('refeicoes', chaveRefeicao(refeicao));
-    }
-    if (refeicao.categoria) removerExclusao('categoriasRefeicoes', normalizarNomeAlimento(refeicao.categoria));
-    refeicao.tags.forEach(tag => removerExclusao('tags', normalizarNomeAlimento(tag)));
-    refeicao.tipos.forEach(tipo => removerExclusao('tiposRefeicao', normalizarNomeAlimento(tipo)));
-
-    salvarDados();
-    fecharModal('modal-refeicao');
-    normalizarCategoriasRefeicoes();
-    normalizarTags();
-    renderizarTudoAposSync();
-    reabrirSelecaoPlanejamentoAposCadastro();
 }
 
 function renderizarRefeicoes() {
@@ -4603,7 +4644,7 @@ function deletarRefeicao(id) {
         !(obterTipoItemPlano(plano) === 'refeicao' && obterItemIdPlano(plano) === id)
     );
 
-    salvarDados();
+    salvarDadosComAviso('Não foi possível salvar a exclusão.');
     renderizarTudoAposSync();
 }
 
@@ -4720,10 +4761,12 @@ function renderizarAposAlterarCategoriasAlimentos() {
     renderizarContagemAlimentos();
 }
 
-function abrirModalAlimento(id = '') {
+function abrirModalAlimento(id = '', dePlanejamento = false) {
     const form = document.getElementById('form-alimento');
     if (!form) return;
 
+    // Fora do fluxo do planejamento, nao deve reabrir a selecao de item depois de salvar.
+    if (!dePlanejamento) window.reabrirSelecaoAposCadastro = false;
     form.reset();
     form.dataset.alimentoId = id;
     document.querySelector('#modal-alimento h2').textContent = id ? 'Editar Alimento' : 'Novo Alimento';
@@ -4743,62 +4786,76 @@ function abrirModalAlimento(id = '') {
 }
 
 function salvarAlimento(evento) {
-    evento.preventDefault();
+    // Tambem chamada pelo clique do botao: nao depender do evento "submit" do navegador.
+    if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
 
-    const form = document.getElementById('form-alimento');
-    const id = form.dataset.alimentoId || criarIdAlimento();
-    const nome = document.getElementById('nome-alimento').value.trim();
-    const categoria = document.getElementById('categoria-alimento').value.trim();
-    const unidadePadrao = document.getElementById('unidade-alimento').value.trim();
-    const tags = obterTagsSelecionadasAlimento();
+    try {
+        const form = document.getElementById('form-alimento');
+        if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) return;
 
-    if (!nome) {
-        alert('Digite o nome do alimento.');
-        return;
+        const id = form.dataset.alimentoId || criarIdAlimento();
+        const nome = document.getElementById('nome-alimento').value.trim();
+        const categoria = document.getElementById('categoria-alimento').value.trim();
+        const unidadePadrao = document.getElementById('unidade-alimento').value.trim();
+        const tags = obterTagsSelecionadasAlimento();
+
+        if (!nome) {
+            alert('Digite o nome do alimento.');
+            document.getElementById('nome-alimento').focus();
+            return;
+        }
+
+        if (!Array.isArray(app.alimentos)) app.alimentos = [];
+
+        const duplicado = app.alimentos.some(alimento =>
+            alimento.id !== id &&
+            normalizarNomeAlimento(alimento.nome) === normalizarNomeAlimento(nome)
+        );
+
+        if (duplicado) {
+            alert('Este alimento já existe.');
+            document.getElementById('nome-alimento').focus();
+            return;
+        }
+
+        const existente = app.alimentos.find(item => item.id === id);
+        const agora = new Date().toISOString();
+        const alimento = {
+            id,
+            nome,
+            categoria,
+            unidadePadrao,
+            tags,
+            dataCriacao: existente?.dataCriacao || agora,
+            dataAtualizacao: agora,
+        };
+
+        const indice = app.alimentos.findIndex(item => item.id === id);
+        if (indice >= 0) {
+            app.alimentos[indice] = { ...app.alimentos[indice], ...alimento };
+        } else {
+            app.alimentos.push(alimento);
+            removerExclusao('alimentos', chaveAlimento(alimento));
+        }
+        if (alimento.categoria) removerExclusao('categoriasAlimentos', normalizarNomeAlimento(alimento.categoria));
+        alimento.tags.forEach(tag => removerExclusao('tags', normalizarNomeAlimento(tag)));
+
+        normalizarCategoriasAlimentos();
+        normalizarTags();
+        salvarDados();
+        fecharModal('modal-alimento');
+        atualizarSelectCategoriasAlimentos();
+        atualizarSelectTagsAlimento();
+        atualizarSelectsIngredientesReceita();
+        atualizarSelectsItensRefeicao();
+        renderizarTudoAposSync();
+        mostrarAvisoTemporario(existente ? 'Alimento atualizado.' : 'Alimento cadastrado com sucesso.');
+        reabrirSelecaoPlanejamentoAposCadastro();
+    } catch (error) {
+        // Sem isto, uma falha deixava o modal aberto sem nenhum aviso.
+        console.error('Erro ao salvar alimento:', error);
+        alert(`Não foi possível salvar o alimento. ${error?.message || error}`);
     }
-
-    const duplicado = app.alimentos.some(alimento =>
-        alimento.id !== id &&
-        normalizarNomeAlimento(alimento.nome) === normalizarNomeAlimento(nome)
-    );
-
-    if (duplicado) {
-        alert('Este alimento ja existe.');
-        return;
-    }
-
-    const existente = app.alimentos.find(item => item.id === id);
-    const agora = new Date().toISOString();
-    const alimento = {
-        id,
-        nome,
-        categoria,
-        unidadePadrao,
-        tags,
-        dataCriacao: existente?.dataCriacao || agora,
-        dataAtualizacao: agora,
-    };
-
-    const indice = app.alimentos.findIndex(item => item.id === id);
-    if (indice >= 0) {
-        app.alimentos[indice] = { ...app.alimentos[indice], ...alimento };
-    } else {
-        app.alimentos.push(alimento);
-        removerExclusao('alimentos', chaveAlimento(alimento));
-    }
-    if (alimento.categoria) removerExclusao('categoriasAlimentos', normalizarNomeAlimento(alimento.categoria));
-    alimento.tags.forEach(tag => removerExclusao('tags', normalizarNomeAlimento(tag)));
-
-    normalizarCategoriasAlimentos();
-    normalizarTags();
-    salvarDados();
-    fecharModal('modal-alimento');
-    atualizarSelectCategoriasAlimentos();
-    atualizarSelectTagsAlimento();
-    atualizarSelectsIngredientesReceita();
-    atualizarSelectsItensRefeicao();
-    renderizarTudoAposSync();
-    reabrirSelecaoPlanejamentoAposCadastro();
 }
 
 function renderizarAlimentos() {
@@ -4886,7 +4943,7 @@ function deletarAlimento(id) {
         !(obterTipoItemPlano(plano) === 'alimento' && obterItemIdPlano(plano) === id)
     );
 
-    salvarDados();
+    salvarDadosComAviso('Não foi possível salvar a exclusão.');
     renderizarTudoAposSync();
 }
 
@@ -6054,7 +6111,7 @@ function excluirRegistro(id) {
     if (!registro || !confirm(`Excluir o registro "${registro.nome}"?`)) return;
     registrarExclusao('historico', chaveHistorico(registro));
     app.historico = app.historico.filter(item => item.id !== id);
-    salvarDados();
+    salvarDadosComAviso('Não foi possível salvar a exclusão.');
     if (app.registroItemAtual) {
         const atual = app.registroItemAtual;
         const restantes = obterRegistros().filter(item =>
@@ -6291,6 +6348,10 @@ function abrirModal(id) {
     }
     modal.style.display = 'flex';
     modal.setAttribute('aria-hidden', 'false');
+    // Reabrir sempre do topo: o modal lembrava a rolagem anterior.
+    modal.querySelectorAll('.modal-content, .modal-scroll').forEach(elemento => {
+        elemento.scrollTop = 0;
+    });
     focarPrimeiroElementoModal(modal);
 }
 

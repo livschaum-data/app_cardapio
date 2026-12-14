@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261213-receitas">
+    <link rel="stylesheet" href="css/style.css?v=20261213-revisao">
 </head>
 <body>
     <div id="app">
@@ -557,7 +557,7 @@
                     </div>
                     <div style="display: flex; gap: 10px; margin-top: 20px;">
                         <button type="button" class="btn-secundario" onclick="fecharModal('modal-alimento')">Cancelar</button>
-                        <button type="submit" class="btn-principal">Salvar Alimento</button>
+                        <button type="submit" class="btn-principal" onclick="salvarAlimento(event)">Salvar Alimento</button>
                     </div>
                 </form>
             </div>
@@ -607,7 +607,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn-secundario" onclick="fecharModal('modal-refeicao')">Cancelar</button>
-                        <button type="submit" class="btn-principal">Salvar Refei&ccedil;&atilde;o</button>
+                        <button type="submit" class="btn-principal" onclick="salvarRefeicao(event)">Salvar Refei&ccedil;&atilde;o</button>
                     </div>
                 </form>
             </div>
@@ -713,11 +713,11 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261213-receitas"></script>
-    <script src="js/gerenciador-listas.js?v=20261213-receitas"></script>
-    <script src="js/supabase-config.js?v=20261213-receitas"></script>
+    <script src="js/nucleo-cardapio.js?v=20261213-revisao"></script>
+    <script src="js/gerenciador-listas.js?v=20261213-revisao"></script>
+    <script src="js/supabase-config.js?v=20261213-revisao"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261213-receitas"></script>
-    <script src="js/livro.js?v=20261213-receitas"></script>
+    <script src="js/app.js?v=20261213-revisao"></script>
+    <script src="js/livro.js?v=20261213-revisao"></script>
 </body>
 </html>

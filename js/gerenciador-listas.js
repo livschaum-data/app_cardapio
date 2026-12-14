@@ -36,6 +36,18 @@
             if (typeof config.normalizar === 'function') config.normalizar();
         }
 
+        function persistir() {
+            try {
+                salvarDados();
+                return true;
+            } catch (error) {
+                // Falha de armazenamento nao pode passar em silencio.
+                console.error('Erro ao salvar alteracao da lista:', error);
+                avisar(`Nao foi possivel salvar a alteracao. ${error?.message || error}`);
+                return false;
+            }
+        }
+
         function existeDuplicado(valor, ignorar = null) {
             const alvo = config.duplicadoCaseSensitive ? valor : String(valor).toLowerCase();
             return obterLista().some(item => {
@@ -65,7 +77,7 @@
             normalizar();
             config.aoAdicionar?.(valor);
             config.marcarConfiguracoes?.();
-            salvarDados();
+            persistir();
             config.aposAdicionar?.(valor);
             input.value = '';
             render();
@@ -95,7 +107,7 @@
             config.aoEditar?.(itemAtual, novo);
             normalizar();
             config.marcarConfiguracoes?.();
-            salvarDados();
+            persistir();
             config.aposEditar?.(itemAtual, novo);
             render();
         }
@@ -116,7 +128,7 @@
             app[config.colecao] = obterLista().filter(valor => valor !== item);
             config.aoRemover?.(item);
             config.marcarConfiguracoes?.();
-            salvarDados();
+            persistir();
             config.aposRemover?.(item);
             render();
         }
