@@ -4082,58 +4082,70 @@ function obterIngredientesSelecionadosReceita() {
 }
 
 function salvarReceita(e) {
-    e.preventDefault();
+    // Tambem chamada pelo clique do botao: nao depender do evento "submit" do navegador.
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-    const tiposSelecionados = obterTiposSelecionadosReceita();
-    const id = document.getElementById('form-receita').dataset.receitaId || 'receita_' + Date.now();
-    const existente = app.receitas.find(item => item.id === id);
-    const agora = new Date().toISOString();
-    const nome = document.getElementById('nome-receita').value.trim();
-    if (!nome) {
-        document.getElementById('nome-receita').focus();
-        return;
+    try {
+        const form = document.getElementById('form-receita');
+        if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) return;
+
+        const tiposSelecionados = obterTiposSelecionadosReceita();
+        const id = document.getElementById('form-receita').dataset.receitaId || 'receita_' + Date.now();
+        if (!Array.isArray(app.receitas)) app.receitas = [];
+        const existente = app.receitas.find(item => item.id === id);
+        const agora = new Date().toISOString();
+        const nome = document.getElementById('nome-receita').value.trim();
+        if (!nome) {
+            alert('Dê um nome à receita antes de salvar.');
+            document.getElementById('nome-receita').focus();
+            return;
+        }
+        const receita = {
+            id: id,
+            nome,
+            tipo: tiposSelecionados[0] || '',
+            tipos: tiposSelecionados,
+            categoria: document.getElementById('categoria-receita').value,
+            tempoPreparo: document.getElementById('tempo-preparo-receita').value.trim(),
+            porcoes: document.getElementById('porcoes-receita').value,
+            tags: obterTagsSelecionadasReceita(),
+            ingredientes: obterIngredientesSelecionadosReceita(),
+            ingredientesTexto: document.getElementById('ingredientes-texto-receita').value.trim(),
+            modoPreparo: document.getElementById('preparo-receita').value,
+            dataCriacao: existente?.dataCriacao || agora,
+            dataAtualizacao: agora,
+        };
+
+        // Verificar se e edicao ou novo
+        const indice = app.receitas.findIndex(r => r.id === id);
+        if (indice >= 0) {
+            app.receitas[indice] = receita;
+        } else {
+            app.receitas.push(receita);
+            removerExclusao('receitas', chaveReceita(receita));
+        }
+        if (receita.categoria) removerExclusao('categorias', normalizarNomeAlimento(receita.categoria));
+        receita.tags.forEach(tag => removerExclusao('tags', normalizarNomeAlimento(tag)));
+        receita.tipos.forEach(tipo => removerExclusao('tiposRefeicao', normalizarNomeAlimento(tipo)));
+
+        salvarDados();
+        fecharModal('modal-receita');
+        normalizarCategorias();
+        atualizarSelectCategorias();
+        atualizarFiltroCategoria();
+        normalizarTags();
+        atualizarSelectTags();
+        atualizarSelectsItensRefeicao();
+        renderizarTudoAposSync();
+
+        console.log('Receita salva:', receita);
+        mostrarAvisoTemporario(existente ? 'Receita atualizada.' : 'Receita cadastrada com sucesso.');
+        reabrirSelecaoPlanejamentoAposCadastro();
+    } catch (error) {
+        // Sem isto, uma falha deixava o modal aberto sem nenhum aviso.
+        console.error('Erro ao salvar receita:', error);
+        alert(`Não foi possível salvar a receita. ${error?.message || error}`);
     }
-    const receita = {
-        id: id,
-        nome,
-        tipo: tiposSelecionados[0] || '',
-        tipos: tiposSelecionados,
-        categoria: document.getElementById('categoria-receita').value,
-        tempoPreparo: document.getElementById('tempo-preparo-receita').value.trim(),
-        porcoes: document.getElementById('porcoes-receita').value,
-        tags: obterTagsSelecionadasReceita(),
-        ingredientes: obterIngredientesSelecionadosReceita(),
-        ingredientesTexto: document.getElementById('ingredientes-texto-receita').value.trim(),
-        modoPreparo: document.getElementById('preparo-receita').value,
-        dataCriacao: existente?.dataCriacao || agora,
-        dataAtualizacao: agora,
-    };
-
-    // Verificar se e edicao ou novo
-    const indice = app.receitas.findIndex(r => r.id === id);
-    if (indice >= 0) {
-        app.receitas[indice] = receita;
-    } else {
-        app.receitas.push(receita);
-        removerExclusao('receitas', chaveReceita(receita));
-    }
-    if (receita.categoria) removerExclusao('categorias', normalizarNomeAlimento(receita.categoria));
-    receita.tags.forEach(tag => removerExclusao('tags', normalizarNomeAlimento(tag)));
-    receita.tipos.forEach(tipo => removerExclusao('tiposRefeicao', normalizarNomeAlimento(tipo)));
-
-    salvarDados();
-    fecharModal('modal-receita');
-    normalizarCategorias();
-    atualizarSelectCategorias();
-    atualizarFiltroCategoria();
-    normalizarTags();
-    atualizarSelectTags();
-    atualizarSelectsItensRefeicao();
-    renderizarTudoAposSync();
-
-    console.log('Receita salva:', receita);
-    mostrarAvisoTemporario(existente ? 'Receita atualizada.' : 'Receita cadastrada com sucesso.');
-    reabrirSelecaoPlanejamentoAposCadastro();
 }
 
 function renderizarReceitas() {
