@@ -112,7 +112,7 @@ function preencherFichaLivro(id) {
     const extras = propriedadesLivro().filter(chave => !especiais.has(chave) && textoLivro(valorLivro(receita, chave)));
     const metadado = (titulo, valor) => `<div><span>${titulo}</span><strong>${escaparHtml(textoLivro(valor) || 'Não informado')}</strong></div>`;
     document.getElementById('livro-ficha').innerHTML = `
-        <header><p class="livro-ficha-categoria">${escaparHtml(receita.categoria || 'Livro de receitas')}</p><h2 id="livro-ficha-titulo">${escaparHtml(receita.nome)}</h2><p>${escaparHtml([...obterTiposReceita(receita), ...(receita.tags || [])].join(' · '))}</p></header>
+        <header><div class="livro-ficha-topo"><p class="livro-ficha-categoria">${escaparHtml(receita.categoria || 'Livro de receitas')}</p><div class="livro-ficha-botoes"><button type="button" class="livro-editar" onclick="editarReceitaLivro()">Editar receita</button><button type="button" class="btn-fechar" onclick="fecharFichaLivro()" aria-label="Fechar ficha">×</button></div></div><h2 id="livro-ficha-titulo">${escaparHtml(receita.nome)}</h2><p>${escaparHtml([...obterTiposReceita(receita), ...(receita.tags || [])].join(' · '))}</p></header>
         <div class="livro-ficha-meta">${metadado('Preparo', receita.tempoPreparo)}${metadado('Cozimento', receita.tempoCozimento)}${metadado('Porções', receita.porcoes)}</div>
         <div class="livro-ficha-corpo"><aside><h3>Ingredientes</h3>${ingredientes.length ? `<ul>${ingredientes.map(item => `<li>${escaparHtml(item)}</li>`).join('')}</ul>` : '<p>Ingredientes não informados.</p>'}
         ${receita.observacoes ? `<section class="livro-notas"><h3>Observações</h3><p>${escaparHtml(receita.observacoes)}</p></section>` : ''}</aside>
