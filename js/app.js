@@ -2173,14 +2173,20 @@ function posicionarSeletorPlanejamento(nomeVisao, visao) {
     const seletor = document.querySelector('.planejamento-switch');
     const controle = visao?.querySelector('.controles');
     const visoesComPlanejamento = ['diaria', 'semanal', 'mensal', 'calendario'];
+    const visoesComSeletorGrupo = ['semanal'];
 
     if (!seletor) return;
 
     if (controle && visoesComPlanejamento.includes(nomeVisao)) {
         controle.classList.add('cabecalho-planejamento');
-        const titulo = controle.querySelector('h2');
-        titulo?.insertAdjacentElement('afterend', seletor);
-        seletor.hidden = nomeVisao === 'calendario';
+
+        if (visoesComSeletorGrupo.includes(nomeVisao)) {
+            const titulo = controle.querySelector('h2');
+            titulo?.insertAdjacentElement('afterend', seletor);
+            seletor.hidden = false;
+        } else {
+            seletor.hidden = true;
+        }
         return;
     }
 
