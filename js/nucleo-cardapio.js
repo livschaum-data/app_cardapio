@@ -616,7 +616,7 @@
                 remoto.coresTiposCategorias || remoto.syncMeta?.coresTiposCategorias,
                 preferirConfiguracoesLocais
             ),
-            tags: mesclarListaTexto(localSemHistorico ? [] : local.tags, remoto.tags, 'tags', syncMeta),
+            tags: mesclarListaTexto(localSemHistorico ? [] : local.tags, remoto.tags, 'tags', syncMeta, preferirConfiguracoesLocais),
             atualizadoEm: atualizadoLocal > atualizadoRemoto ? local.atualizadoEm : remoto.atualizadoEm,
             configuracoesAtualizadasEm: configuracoesLocal > configuracoesRemotas
                 ? (local.configuracoesAtualizadasEm || local.syncMeta?.configuracoesAtualizadasEm)

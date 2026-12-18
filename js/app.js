@@ -1300,6 +1300,7 @@ function propagarAlteracaoCorConfiguravel() {
     atualizarSelectTagsAlimento();
     atualizarSelectTagsRefeicao();
     renderizarTags();
+    if (typeof renderizarLivro === 'function') renderizarLivro();
 }
 
 function alterarCorConfiguravel(colecao, nome, cor, callbackRender) {
@@ -5379,27 +5380,14 @@ function renderizarContagemAlimentos() {
    Gerenciar tags de receitas */
 
 function normalizarTags() {
-    const tags = new Set();
-
-    app.tags.forEach(tag => {
-        if (tag && tag.trim()) {
-            tags.add(tag.trim());
-        }
-    });
-
-    app.receitas.forEach(receita => {
-        obterTagsReceita(receita).forEach(tag => tags.add(tag.trim()));
-    });
-
-    app.alimentos.forEach(alimento => {
-        obterTagsReceita(alimento).forEach(tag => tags.add(tag.trim()));
-    });
-
-    app.refeicoes.forEach(refeicao => {
-        obterTagsReceita(refeicao).forEach(tag => tags.add(tag.trim()));
-    });
-
-    app.tags = Array.from(tags).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    app.tags = normalizarListaTextoConfiguravel(
+        app.tags,
+        [
+            ...app.receitas.flatMap(receita => obterTagsReceita(receita)),
+            ...app.alimentos.flatMap(alimento => obterTagsReceita(alimento)),
+            ...app.refeicoes.flatMap(refeicao => obterTagsReceita(refeicao)),
+        ]
+    );
 }
 
 function atualizarSelectTags(tagsSelecionadas = []) {
@@ -5435,8 +5423,9 @@ const gerenciadorTags = window.GerenciadorListas.criar({
         promptEdicao: 'Novo nome da tag:',
     },
     renderNome: tag => renderizarBadgeTag(tag),
-    renderControles: tag => `
+    renderControles: (tag, indice, total) => `
         ${renderizarControleCorConfiguravel('tags', tag, 'tag', renderizarTags)}
+        ${renderizarAcoesOrdemConfiguravel('tags', indice, total, renderizarAposAlterarTags)}
     `,
     estaEmUso: tag => app.receitas.some(receita => obterTagsReceita(receita).includes(tag)) ||
         app.alimentos.some(alimento => obterTagsReceita(alimento).includes(tag)) ||
@@ -5518,6 +5507,7 @@ function renderizarAposAlterarTags() {
     renderizarMensal();
     renderizarDiaria();
     renderizarCalendario();
+    if (typeof renderizarLivro === 'function') renderizarLivro();
 }
 
 /* ==================== CATEGORIAS ====================

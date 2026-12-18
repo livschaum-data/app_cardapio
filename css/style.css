@@ -5647,8 +5647,7 @@ body {
 #livro-painel-acervo .livro-linha-categoria,
 #livro-painel-acervo .livro-linha-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; }
 #livro-painel-acervo .livro-linha .badge-categoria,
-#livro-painel-acervo .livro-linha .badge-tag { display: inline-flex; align-items: center; max-width: 100%; margin: 0; padding: 3px 9px; border: 1px solid; border-radius: 999px; font: 600 11.5px/1.35 'Segoe UI', sans-serif; white-space: normal; overflow-wrap: anywhere; }
+#livro-painel-acervo .livro-linha .badge-tag { display: inline-flex; align-items: center; max-width: 100%; margin: 0; padding: 3px 9px; border-width: 1px; border-style: solid; border-radius: 999px; font: 600 11.5px/1.35 'Segoe UI', sans-serif; white-space: normal; overflow-wrap: anywhere; }
 #livro-painel-acervo .livro-linha .badge-categoria { border-color: color-mix(in srgb, var(--categoria-cor) 78%, #000); background: var(--categoria-cor); color: var(--categoria-texto); }
-#livro-painel-acervo .livro-linha .badge-tag-colorida { border-color: color-mix(in srgb, var(--tag-cor) 78%, #000); background: var(--tag-cor); color: var(--tag-texto); }
 #livro-painel-acervo .livro-chip-vazio { color: var(--cor-texto-suave); font-size: .78rem; opacity: .75; }
 

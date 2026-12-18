@@ -102,6 +102,23 @@ test('configuracoes mais recentes definem a ordem das listas', () => {
     assert.deepEqual(nucleo.mesclarDadosCardapio(locais, remotos).categorias, ['A', 'B']);
 });
 
+test('ordem das tags segue as configuracoes mais recentes', () => {
+    const locais = dadosBase({
+        tags: ['bebê', 'dia a dia'],
+        configuracoesAtualizadasEm: diasAtras(1),
+    });
+    const remotos = dadosBase({
+        tags: ['dia a dia', 'bebê'],
+        configuracoesAtualizadasEm: diasAtras(3),
+    });
+
+    assert.deepEqual(nucleo.mesclarDadosCardapio(locais, remotos).tags, ['bebê', 'dia a dia']);
+
+    locais.configuracoesAtualizadasEm = diasAtras(3);
+    remotos.configuracoesAtualizadasEm = diasAtras(1);
+    assert.deepEqual(nucleo.mesclarDadosCardapio(locais, remotos).tags, ['dia a dia', 'bebê']);
+});
+
 test('exclusao de categoria e tag limpa os vinculos das receitas', () => {
     const locais = dadosBase({
         receitas: [{
