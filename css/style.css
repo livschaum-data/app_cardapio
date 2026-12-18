@@ -5651,3 +5651,18 @@ body {
 #livro-painel-acervo .livro-linha .badge-categoria { border-color: color-mix(in srgb, var(--categoria-cor) 78%, #000); background: var(--categoria-cor); color: var(--categoria-texto); }
 #livro-painel-acervo .livro-chip-vazio { color: var(--cor-texto-suave); font-size: .78rem; opacity: .75; }
 
+/* Lista de alimentos: coluna de categoria, filtros e ordenacao */
+#lista-alimentos .cadastro-linha-alimento { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.5fr) 34px; gap: 12px 14px; }
+#lista-alimentos .cadastro-linha-alimento .cadastro-linha-titulo h3 { margin-bottom: 0; }
+#lista-alimentos .cadastro-linha-categoria { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+#lista-alimentos .cadastro-linha-categoria .badge-categoria { max-width: 100%; margin: 0; padding: 3px 8px; overflow: hidden; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+#lista-alimentos .cadastro-linha-categoria .cadastro-propriedade-vazia { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+    #lista-alimentos .cadastro-linha-alimento { grid-template-columns: minmax(0, 1fr) 34px; gap: 5px 12px; }
+    #lista-alimentos .cadastro-linha-alimento .cadastro-linha-titulo,
+    #lista-alimentos .cadastro-linha-alimento .cadastro-linha-categoria,
+    #lista-alimentos .cadastro-linha-alimento .cadastro-linha-tipos,
+    #lista-alimentos .cadastro-linha-alimento .cadastro-linha-tags { grid-column: 1; }
+    #lista-alimentos .cadastro-linha-alimento .cadastro-menu-acoes { grid-column: 2; grid-row: 1 / span 4; align-self: start; }
+}
+

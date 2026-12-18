@@ -4719,11 +4719,17 @@ function normalizarCategoriasAlimentos() {
 function atualizarSelectCategoriasAlimentos(categoriaAtual = '') {
     normalizarCategoriasAlimentos();
 
-    const datalist = document.getElementById('categorias-alimentos-lista');
-    if (datalist) {
-        datalist.innerHTML = app.categoriasAlimentos
-            .map(categoria => `<option value="${escaparHtml(categoria)}"></option>`)
-            .join('');
+    if (categoriaAtual && !app.categoriasAlimentos.includes(categoriaAtual)) {
+        app.categoriasAlimentos.push(categoriaAtual);
+        normalizarCategoriasAlimentos();
+    }
+
+    const select = document.getElementById('categoria-alimento');
+    if (select) {
+        const valorAtual = select.value;
+        select.innerHTML = '<option value="">Sem categoria</option>' +
+            app.categoriasAlimentos.map(categoria => `<option value="${escaparHtml(categoria)}">${escaparHtml(categoria)}</option>`).join('');
+        select.value = app.categoriasAlimentos.includes(valorAtual) ? valorAtual : '';
     }
 
     const filtro = document.getElementById('filtro-categoria-alimento');
@@ -4732,11 +4738,6 @@ function atualizarSelectCategoriasAlimentos(categoriaAtual = '') {
         filtro.innerHTML = '<option value="">Todas as categorias</option>' +
             app.categoriasAlimentos.map(categoria => `<option value="${escaparHtml(categoria)}">${escaparHtml(categoria)}</option>`).join('');
         filtro.value = app.categoriasAlimentos.includes(valorAtual) ? valorAtual : '';
-    }
-
-    if (categoriaAtual && !app.categoriasAlimentos.includes(categoriaAtual)) {
-        app.categoriasAlimentos.push(categoriaAtual);
-        normalizarCategoriasAlimentos();
     }
 }
 
@@ -4916,10 +4917,59 @@ function salvarAlimento(evento) {
     }
 }
 
+function atualizarFiltroTagAlimento() {
+    const select = document.getElementById('filtro-tag-alimento');
+    if (!select) return;
+
+    const valorAtual = select.value;
+    normalizarTags();
+    select.innerHTML = '<option value="">Todas as tags</option><option value="__vazio__">Sem tags</option>' +
+        app.tags.map(tag => `<option value="${escaparHtml(tag)}">${escaparHtml(tag)}</option>`).join('');
+    select.value = valorAtual === '__vazio__' || app.tags.includes(valorAtual) ? valorAtual : '';
+}
+
+function ordenarListaAlimentos(alimentos) {
+    const porCategoria = document.getElementById('ordenar-alimentos')?.value === 'categoria';
+    const lista = alimentos.slice();
+    const compararNome = (a, b) =>
+        String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { numeric: true, sensitivity: 'base' }) ||
+        String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
+
+    if (!porCategoria) return lista.sort(compararNome);
+
+    // Ordenacao por categoria segue a ordem configurada em app.categoriasAlimentos.
+    const ordemCategorias = new Map();
+    (Array.isArray(app.categoriasAlimentos) ? app.categoriasAlimentos : [])
+        .map(categoria => String(categoria || '').trim())
+        .filter(Boolean)
+        .forEach((categoria, indice) => {
+            if (!ordemCategorias.has(categoria)) ordemCategorias.set(categoria, indice);
+        });
+    const desconhecidas = [...new Set(lista
+        .map(alimento => String(alimento.categoria || '').trim())
+        .filter(categoria => categoria && !ordemCategorias.has(categoria)))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+    const baseDesconhecidas = ordemCategorias.size;
+    desconhecidas.forEach((categoria, indice) => ordemCategorias.set(categoria, baseDesconhecidas + indice));
+
+    return lista.sort((a, b) => {
+        const categoriaA = String(a.categoria || '').trim();
+        const categoriaB = String(b.categoria || '').trim();
+        if (!categoriaA !== !categoriaB) return categoriaA ? -1 : 1;
+        if (categoriaA && categoriaB) {
+            const ordemA = ordemCategorias.get(categoriaA) ?? Number.MAX_SAFE_INTEGER;
+            const ordemB = ordemCategorias.get(categoriaB) ?? Number.MAX_SAFE_INTEGER;
+            if (ordemA !== ordemB) return ordemA - ordemB;
+        }
+        return compararNome(a, b);
+    });
+}
+
 function renderizarAlimentos() {
     const container = document.getElementById('lista-alimentos');
     if (!container) return;
 
+    atualizarFiltroTagAlimento();
     container.innerHTML = '';
 
     if (app.alimentos.length === 0) {
@@ -4927,21 +4977,20 @@ function renderizarAlimentos() {
         return;
     }
 
-    app.alimentos
-        .slice()
-        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-        .forEach(alimento => {
-            const linha = document.createElement('div');
-            linha.className = 'cadastro-linha cadastro-linha-alimento card-alimento';
-            linha.dataset.categoria = alimento.categoria || '';
-            linha.innerHTML = `
-                <div class="cadastro-linha-titulo"><h3>${escaparHtml(alimento.nome)}</h3>${renderizarBadgeCategoria(alimento.categoria, 'alimento') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
-                <div class="cadastro-linha-tipos"><small>${alimento.unidadePadrao ? `Unidade padrão: ${escaparHtml(alimento.unidadePadrao)}` : 'Sem unidade padrão'}</small></div>
-                <div class="cadastro-linha-tags">${renderizarBadgesTags(alimento) || '<span class="cadastro-propriedade-vazia">Sem tags</span>'}</div>
-                <details class="cadastro-menu-acoes"><summary aria-label="Ações para ${escaparHtml(alimento.nome)}">•••</summary><div><button type="button" onclick="abrirModalAlimento('${escaparAtributoJs(alimento.id)}')">Editar</button><button type="button" class="acao-excluir" onclick="deletarAlimento('${escaparAtributoJs(alimento.id)}')">Excluir</button></div></details>
-            `;
-            container.appendChild(linha);
-        });
+    ordenarListaAlimentos(app.alimentos).forEach(alimento => {
+        const linha = document.createElement('div');
+        linha.className = 'cadastro-linha cadastro-linha-alimento card-alimento';
+        linha.dataset.categoria = alimento.categoria || '';
+        linha.dataset.tags = JSON.stringify(obterTagsReceita(alimento));
+        linha.innerHTML = `
+            <div class="cadastro-linha-titulo"><h3>${escaparHtml(alimento.nome)}</h3></div>
+            <div class="cadastro-linha-categoria">${renderizarBadgeCategoria(alimento.categoria, 'alimento') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
+            <div class="cadastro-linha-tipos"><small>${alimento.unidadePadrao ? `Unidade padrão: ${escaparHtml(alimento.unidadePadrao)}` : 'Sem unidade padrão'}</small></div>
+            <div class="cadastro-linha-tags">${renderizarBadgesTags(alimento) || '<span class="cadastro-propriedade-vazia">Sem tags</span>'}</div>
+            <details class="cadastro-menu-acoes"><summary aria-label="Ações para ${escaparHtml(alimento.nome)}">•••</summary><div><button type="button" onclick="abrirModalAlimento('${escaparAtributoJs(alimento.id)}')">Editar</button><button type="button" class="acao-excluir" onclick="deletarAlimento('${escaparAtributoJs(alimento.id)}')">Excluir</button></div></details>
+        `;
+        container.appendChild(linha);
+    });
 
     filtrarAlimentos();
 }
@@ -4952,10 +5001,18 @@ function filtrarAlimentos() {
 
     const termo = busca.value.toLowerCase();
     const categoria = document.getElementById('filtro-categoria-alimento')?.value || '';
+    const tag = document.getElementById('filtro-tag-alimento')?.value || '';
     document.querySelectorAll('#lista-alimentos .card-alimento').forEach(card => {
         const passaBusca = card.textContent.toLowerCase().includes(termo);
         const passaCategoria = !categoria || card.dataset.categoria === categoria;
-        card.style.display = passaBusca && passaCategoria ? '' : 'none';
+        let tagsAlimento = [];
+        try {
+            tagsAlimento = JSON.parse(card.dataset.tags || '[]');
+        } catch (error) {
+            tagsAlimento = [];
+        }
+        const passaTag = !tag || (tag === '__vazio__' ? tagsAlimento.length === 0 : tagsAlimento.includes(tag));
+        card.style.display = passaBusca && passaCategoria && passaTag ? '' : 'none';
     });
 }
 

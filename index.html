@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261218-tags-ordem-cores">
+    <link rel="stylesheet" href="css/style.css?v=20261218-alimento-categoria-select">
 </head>
 <body>
     <div id="app">
@@ -318,10 +318,17 @@
                 </div>
                 <button onclick="abrirModalAlimento()" class="btn-principal">Novo Alimento</button>
             </div>
-            <div class="controles">
-                <input type="text" id="busca-alimentos" placeholder="Buscar alimento..." onkeyup="filtrarAlimentos()">
-                <select id="filtro-categoria-alimento" onchange="filtrarAlimentos()">
+            <div class="controles controles-alimentos">
+                <input type="text" id="busca-alimentos" placeholder="Buscar alimento..." onkeyup="filtrarAlimentos()" aria-label="Buscar alimento">
+                <select id="filtro-categoria-alimento" onchange="filtrarAlimentos()" aria-label="Filtrar alimentos por categoria">
                     <option value="">Todas as categorias</option>
+                </select>
+                <select id="filtro-tag-alimento" onchange="filtrarAlimentos()" aria-label="Filtrar alimentos por tag">
+                    <option value="">Todas as tags</option>
+                </select>
+                <select id="ordenar-alimentos" onchange="renderizarAlimentos()" aria-label="Ordenar alimentos">
+                    <option value="nome">Ordenar por nome</option>
+                    <option value="categoria">Ordenar por categoria</option>
                 </select>
             </div>
             <div id="lista-alimentos" class="lista-receitas"></div>
@@ -602,8 +609,9 @@
                     </div>
                     <div class="form-grupo">
                         <label>Categoria</label>
-                        <input type="text" id="categoria-alimento" list="categorias-alimentos-lista" placeholder="Ex: Fruta, Legume, Proteina">
-                        <datalist id="categorias-alimentos-lista"></datalist>
+                        <select id="categoria-alimento">
+                            <option value="">Sem categoria</option>
+                        </select>
                     </div>
                     <div class="form-grupo">
                         <label>Unidade padrao</label>
@@ -771,12 +779,12 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261218-tags-ordem-cores"></script>
-    <script src="js/gerenciador-listas.js?v=20261218-tags-ordem-cores"></script>
-    <script src="js/supabase-config.js?v=20261218-tags-ordem-cores"></script>
+    <script src="js/nucleo-cardapio.js?v=20261218-alimento-categoria-select"></script>
+    <script src="js/gerenciador-listas.js?v=20261218-alimento-categoria-select"></script>
+    <script src="js/supabase-config.js?v=20261218-alimento-categoria-select"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261218-tags-ordem-cores"></script>
-    <script src="js/livro.js?v=20261218-tags-ordem-cores"></script>
-    <script src="js/agenda-receitas.js?v=20261218-tags-ordem-cores"></script>
+    <script src="js/app.js?v=20261218-alimento-categoria-select"></script>
+    <script src="js/livro.js?v=20261218-alimento-categoria-select"></script>
+    <script src="js/agenda-receitas.js?v=20261218-alimento-categoria-select"></script>
 </body>
 </html>
