@@ -66,6 +66,25 @@ function selecionarReceitasLivro(receitas, {busca = '', categoria = '', tag = ''
     const ordemCategoria = ordem === 'categoria';
     const multiplicador = direcao === 'desc' ? -1 : 1;
 
+    // Ordenacao por categoria segue a ordem configurada em app.categorias.
+    const ordemCategorias = new Map();
+    (Array.isArray(app.categorias) ? app.categorias : [])
+        .map(categoria => String(categoria || '').trim())
+        .filter(Boolean)
+        .forEach((categoria, indice) => {
+            if (!ordemCategorias.has(categoria)) ordemCategorias.set(categoria, indice);
+        });
+    if (ordemCategoria) {
+        const desconhecidas = [...new Set(receitas
+            .map(receita => String(receita.categoria || '').trim())
+            .filter(categoria => categoria && !ordemCategorias.has(categoria)))]
+            .sort((a, b) => a.localeCompare(b, 'pt-BR', {numeric: true, sensitivity: 'base'}));
+        const baseDesconhecidas = ordemCategorias.size;
+        desconhecidas.forEach((categoria, indice) => {
+            ordemCategorias.set(categoria, baseDesconhecidas + indice);
+        });
+    }
+
     return receitas.filter(receita => {
         const categoriaReceita = String(receita.categoria || '').trim();
         const tagsReceita = (Array.isArray(receita.tags) ? receita.tags : [])
@@ -83,8 +102,13 @@ function selecionarReceitasLivro(receitas, {busca = '', categoria = '', tag = ''
             const categoriaA = String(a.categoria || '').trim();
             const categoriaB = String(b.categoria || '').trim();
             if (!categoriaA !== !categoriaB) return categoriaA ? -1 : 1;
-            const comparacaoCategoria = categoriaA.localeCompare(categoriaB, 'pt-BR', {numeric: true, sensitivity: 'base'}) * multiplicador;
-            if (comparacaoCategoria !== 0) return comparacaoCategoria;
+            if (categoriaA && categoriaB) {
+                const ordemA = ordemCategorias.get(categoriaA);
+                const ordemB = ordemCategorias.get(categoriaB);
+                if (ordemA !== ordemB) {
+                    return ((ordemA ?? Number.MAX_SAFE_INTEGER) - (ordemB ?? Number.MAX_SAFE_INTEGER)) * multiplicador;
+                }
+            }
             return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', {numeric: true, sensitivity: 'base'}) ||
                 String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
         }
