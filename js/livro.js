@@ -176,15 +176,11 @@ function renderizarAcervoLivro() {
         const botao = document.createElement('button');
         botao.type = 'button';
         botao.className = 'livro-linha';
-        const tags = obterTagsReceita(receita);
         const categoriaHtml = receita.categoria
             ? renderizarBadgeCategoria(receita.categoria, 'receita')
             : '<span class="livro-chip-vazio">Sem categoria</span>';
-        const tagsHtml = tags.length
-            ? tags.map(tag => renderizarBadgeTag(tag)).join('')
-            : '<span class="livro-chip-vazio">Sem tags</span>';
-        botao.innerHTML = `<span class="livro-linha-nome">${escaparHtml(receita.nome)}</span><span class="livro-linha-categoria">${categoriaHtml}</span><span class="livro-linha-tags">${tagsHtml}</span><span class="livro-linha-tipos">${escaparHtml(obterTiposReceita(receita).join(' · '))}</span><span class="livro-linha-abrir" aria-hidden="true">›</span>`;
-        botao.addEventListener('click', () => abrirFichaLivro(receita.id));
+        const tagsHtml = obterTagsReceita(receita).map(tag => renderizarBadgeTag(tag)).join('');
+        botao.innerHTML = `<span class="livro-linha-nome">${escaparHtml(receita.nome)}</span><span class="livro-linha-categoria">${categoriaHtml}</span><span class="livro-linha-tags">${tagsHtml}</span><span class="livro-linha-tipos">${escaparHtml(obterTiposReceita(receita).join(' · '))}</span><span class="livro-linha-abrir" aria-hidden="true">›</span>`;        botao.addEventListener('click', () => abrirFichaLivro(receita.id));
         container.appendChild(botao);
     });
     if (livroReceitaAberta) preencherFichaLivro(livroReceitaAberta);

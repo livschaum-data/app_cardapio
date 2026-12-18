@@ -3014,7 +3014,7 @@ function criarLinhaModalSelecao(item) {
             : 'badge-receita';
     const tagsHtml = item.tags.length > 0
         ? `<div class="tags-selecao">${item.tags.slice(0, 3).map(tag => renderizarBadgeTag(tag)).join('')}</div>`
-        : '<div class="tags-selecao tags-selecao-vazia">Sem tags</div>';
+        : '<div class="tags-selecao"></div>';
 
     div.innerHTML = `
         <div class="linha-selecao-identidade">
@@ -4243,7 +4243,7 @@ function renderizarReceitas() {
         linha.innerHTML = `
             <div class="cadastro-linha-titulo"><h3>${escaparHtml(receita.nome)}</h3>${renderizarBadgeCategoria(receita.categoria, 'receita') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
             <div class="cadastro-linha-tipos">${renderizarBadgesTipos(receita)}</div>
-            <div class="cadastro-linha-tags">${renderizarBadgesTags(receita) || '<span class="cadastro-propriedade-vazia">Sem tags</span>'}</div>
+            <div class="cadastro-linha-tags">${renderizarBadgesTags(receita)}</div>
             <details class="cadastro-menu-acoes"><summary aria-label="Ações para ${escaparHtml(receita.nome)}">•••</summary><div><button type="button" onclick="editarReceita('${escaparAtributoJs(receita.id)}')">Editar</button><button type="button" class="acao-excluir" onclick="deletarReceita('${escaparAtributoJs(receita.id)}')">Excluir</button></div></details>
         `;
         container.appendChild(linha);
@@ -4656,7 +4656,7 @@ function renderizarRefeicoes() {
         linha.innerHTML = `
             <div class="cadastro-linha-titulo"><h3>${escaparHtml(refeicao.nome)}</h3>${renderizarBadgeCategoria(refeicao.categoria, 'refeicao') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
             <div class="cadastro-linha-tipos">${renderizarBadgesTipos(refeicao)}</div>
-            <div class="cadastro-linha-tags"><small class="cadastro-contagem-itens">${itens.length ? `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}` : 'Sem itens'}</small>${renderizarBadgesTags(refeicao)}</div>
+            <div class="cadastro-linha-tags">${itens.length ? `<small class="cadastro-contagem-itens">${itens.length} ${itens.length === 1 ? 'item' : 'itens'}</small>` : ''}${renderizarBadgesTags(refeicao)}</div>
             <details class="cadastro-menu-acoes"><summary aria-label="Ações para ${escaparHtml(refeicao.nome)}">•••</summary><div><button type="button" onclick="abrirModalRefeicao('${escaparAtributoJs(refeicao.id)}')">Editar</button><button type="button" class="acao-excluir" onclick="deletarRefeicao('${escaparAtributoJs(refeicao.id)}')">Excluir</button></div></details>
         `;
         container.appendChild(linha);
@@ -4986,7 +4986,7 @@ function renderizarAlimentos() {
             <div class="cadastro-linha-titulo"><h3>${escaparHtml(alimento.nome)}</h3></div>
             <div class="cadastro-linha-categoria">${renderizarBadgeCategoria(alimento.categoria, 'alimento') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
             <div class="cadastro-linha-tipos"><small>${alimento.unidadePadrao ? `Unidade padrão: ${escaparHtml(alimento.unidadePadrao)}` : 'Sem unidade padrão'}</small></div>
-            <div class="cadastro-linha-tags">${renderizarBadgesTags(alimento) || '<span class="cadastro-propriedade-vazia">Sem tags</span>'}</div>
+            <div class="cadastro-linha-tags">${renderizarBadgesTags(alimento)}</div>
             <details class="cadastro-menu-acoes"><summary aria-label="Ações para ${escaparHtml(alimento.nome)}">•••</summary><div><button type="button" onclick="abrirModalAlimento('${escaparAtributoJs(alimento.id)}')">Editar</button><button type="button" class="acao-excluir" onclick="deletarAlimento('${escaparAtributoJs(alimento.id)}')">Excluir</button></div></details>
         `;
         container.appendChild(linha);
