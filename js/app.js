@@ -33,6 +33,8 @@ const {
     chaveRefeicao,
     chavePlanejamento,
     chaveHistorico,
+    chaveAgendaReceita,
+    normalizarAgendaReceitas,
     mesclarDadosCardapio,
     aplicarExclusoesRelacionadas,
 } = window.NucleoCardapio;
@@ -49,6 +51,9 @@ const app = {
 
     // Array de planejamentos
     planejamentos: [],
+
+    // Agenda de receitas: receitas marcadas por mes e ano (independente do planejamento)
+    agendaReceitas: [],
 
     // Planejamentos separados que compartilham os mesmos cadastros
     planejamentosGrupos: [
@@ -907,6 +912,7 @@ function obterSnapshotDadosApp() {
         receitas: app.receitas,
         refeicoes: app.refeicoes,
         planejamentos: app.planejamentos,
+        agendaReceitas: app.agendaReceitas,
         historico: app.historico,
         tiposRefeicao: app.tiposRefeicao,
         tiposUso: app.tiposUso,
@@ -1052,6 +1058,7 @@ function aplicarDados(dados) {
     app.receitas = Array.isArray(dados.receitas) ? dados.receitas : [];
     app.refeicoes = Array.isArray(dados.refeicoes) ? dados.refeicoes : [];
     app.planejamentos = Array.isArray(dados.planejamentos) ? dados.planejamentos : [];
+    app.agendaReceitas = normalizarAgendaReceitas(Array.isArray(dados.agendaReceitas) ? dados.agendaReceitas : []);
     app.historico = Array.isArray(dados.historico) ? dados.historico : [];
     app.tiposRefeicao = Array.isArray(dados.tiposRefeicao)
         ? dados.tiposRefeicao
@@ -1096,6 +1103,7 @@ function normalizarEncodingApp() {
         receitas: app.receitas,
         refeicoes: app.refeicoes,
         planejamentos: app.planejamentos,
+        agendaReceitas: app.agendaReceitas,
         historico: app.historico,
         tiposRefeicao: app.tiposRefeicao,
         tiposUso: app.tiposUso,
@@ -1111,6 +1119,7 @@ function normalizarEncodingApp() {
     app.receitas = normalizarEncodingValor(app.receitas);
     app.refeicoes = normalizarEncodingValor(app.refeicoes);
     app.planejamentos = normalizarEncodingValor(app.planejamentos);
+    app.agendaReceitas = normalizarEncodingValor(app.agendaReceitas);
     app.historico = normalizarEncodingValor(app.historico);
     app.tiposRefeicao = normalizarEncodingValor(app.tiposRefeicao);
     app.tiposUso = normalizarEncodingValor(app.tiposUso);
@@ -1125,6 +1134,7 @@ function normalizarEncodingApp() {
         receitas: app.receitas,
         refeicoes: app.refeicoes,
         planejamentos: app.planejamentos,
+        agendaReceitas: app.agendaReceitas,
         historico: app.historico,
         tiposRefeicao: app.tiposRefeicao,
         tiposUso: app.tiposUso,
@@ -1785,6 +1795,7 @@ function salvarDadosLocais() {
         receitas: app.receitas,
         refeicoes: app.refeicoes,
         planejamentos: app.planejamentos,
+        agendaReceitas: app.agendaReceitas,
         historico: app.historico,
         tiposRefeicao: app.tiposRefeicao,
         tiposUso: app.tiposUso,
@@ -1805,10 +1816,21 @@ async function carregarDadosSupabase() {
     const config = window.CARDAPIO_SUPABASE;
     let { data, error } = await app.supabase
         .from(config.table)
-        .select('alimentos, receitas, refeicoes, planejamentos, historico, tipos_refeicao, tipos_uso, categorias, categorias_refeicoes, categorias_alimentos, tags, sync_meta, atualizado_em')
+        .select('alimentos, receitas, refeicoes, planejamentos, agenda_receitas, historico, tipos_refeicao, tipos_uso, categorias, categorias_refeicoes, categorias_alimentos, tags, sync_meta, atualizado_em')
         .eq('user_id', app.usuarioSupabase.id)
         .eq('id', config.recordId)
         .maybeSingle();
+
+    if (error && String(error.message || '').toLowerCase().includes('agenda_receitas')) {
+        const fallback = await app.supabase
+            .from(config.table)
+            .select('alimentos, receitas, refeicoes, planejamentos, historico, tipos_refeicao, tipos_uso, categorias, categorias_refeicoes, categorias_alimentos, tags, sync_meta, atualizado_em')
+            .eq('user_id', app.usuarioSupabase.id)
+            .eq('id', config.recordId)
+            .maybeSingle();
+        data = fallback.data;
+        error = fallback.error;
+    }
 
     if (error && (String(error.message || '').toLowerCase().includes('tipos_uso') ||
         String(error.message || '').toLowerCase().includes('categorias_refeicoes'))) {
@@ -1880,6 +1902,7 @@ function converterRegistroSupabase(data) {
         receitas: data.receitas,
         refeicoes: data.refeicoes,
         planejamentos: data.planejamentos,
+        agendaReceitas: data.agenda_receitas,
         historico: data.historico,
         tiposRefeicao: data.tipos_refeicao,
         tiposUso: data.tipos_uso,
@@ -1916,6 +1939,7 @@ async function salvarDadosSupabase() {
             receitas: app.receitas,
             refeicoes: app.refeicoes,
             planejamentos: app.planejamentos,
+            agenda_receitas: app.agendaReceitas,
             historico: app.historico,
             tipos_refeicao: app.tiposRefeicao,
             tipos_uso: app.tiposUso,
@@ -1926,6 +1950,29 @@ async function salvarDadosSupabase() {
             sync_meta: obterSyncMetaAtual(),
             atualizado_em: app.atualizadoEm || new Date().toISOString(),
         }, { onConflict: 'user_id,id' });
+
+    if (error && String(error.message || '').toLowerCase().includes('agenda_receitas')) {
+        const fallback = await app.supabase
+            .from(config.table)
+            .upsert({
+                id: config.recordId,
+                user_id: app.usuarioSupabase.id,
+                alimentos: app.alimentos,
+                receitas: app.receitas,
+                refeicoes: app.refeicoes,
+                planejamentos: app.planejamentos,
+                historico: app.historico,
+                tipos_refeicao: app.tiposRefeicao,
+                tipos_uso: app.tiposUso,
+                categorias: app.categorias,
+                categorias_refeicoes: app.categoriasRefeicoes,
+                categorias_alimentos: app.categoriasAlimentos,
+                tags: app.tags,
+                sync_meta: obterSyncMetaAtual(),
+                atualizado_em: app.atualizadoEm || new Date().toISOString(),
+            }, { onConflict: 'user_id,id' });
+        error = fallback.error;
+    }
 
     if (error && (String(error.message || '').toLowerCase().includes('tipos_uso') ||
         String(error.message || '').toLowerCase().includes('categorias_refeicoes'))) {
@@ -2107,7 +2154,7 @@ async function carregarDados() {
             return;
         }
 
-        if (app.alimentos.length || app.receitas.length || app.refeicoes.length || app.planejamentos.length || app.historico.length) {
+        if (app.alimentos.length || app.receitas.length || app.refeicoes.length || app.planejamentos.length || app.agendaReceitas.length || app.historico.length) {
             await salvarDadosSupabase();
             console.log('Dados locais enviados ao Supabase.');
         }
@@ -4231,6 +4278,10 @@ function deletarReceita(id) {
         app.planejamentos
             .filter(p => obterTipoItemPlano(p) === 'receita' && obterItemIdPlano(p) === id)
             .forEach(p => registrarExclusao('planejamentos', chavePlanejamento(p)));
+        app.agendaReceitas
+            .filter(item => String(item.receitaId) === String(id))
+            .forEach(item => registrarExclusao('agendaReceitas', chaveAgendaReceita(item)));
+        app.agendaReceitas = app.agendaReceitas.filter(item => String(item.receitaId) !== String(id));
         app.receitas = app.receitas.filter(r => r.id !== id);
         app.refeicoes.forEach(refeicao => {
             if (Array.isArray(refeicao.itens)) {

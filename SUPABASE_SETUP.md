@@ -18,6 +18,7 @@ create table if not exists public.cardapio_dados (
   receitas jsonb not null default '[]'::jsonb,
   refeicoes jsonb not null default '[]'::jsonb,
   planejamentos jsonb not null default '[]'::jsonb,
+  agenda_receitas jsonb not null default '[]'::jsonb,
   historico jsonb not null default '[]'::jsonb,
   tipos_refeicao jsonb not null default '[]'::jsonb,
   tipos_uso jsonb not null default '[]'::jsonb,
@@ -45,6 +46,9 @@ add column if not exists categorias_refeicoes jsonb not null default '[]'::jsonb
 
 alter table public.cardapio_dados
 add column if not exists refeicoes jsonb not null default '[]'::jsonb;
+
+alter table public.cardapio_dados
+add column if not exists agenda_receitas jsonb not null default '[]'::jsonb;
 
 alter table public.cardapio_dados
 add column if not exists sync_meta jsonb not null default '{"deletados":{}}'::jsonb;
@@ -147,7 +151,7 @@ Use a chave `anon`/`public`. Nunca coloque a `service_role` no navegador.
 - Voce pode criar conta ou entrar com email e senha.
 - Ao entrar, o app baixa os dados da nuvem.
 - Se a nuvem ainda estiver vazia, o app envia os dados locais.
-- Ao salvar alimentos, receitas, refeicoes, planejamentos, historico, tipos, tipos de uso, categorias de receitas, categorias de refeicoes, categorias de alimentos ou tags, o app salva localmente, incorpora antes as mudancas mais recentes da nuvem e envia o resultado.
+- Ao salvar alimentos, receitas, refeicoes, planejamentos, agenda de receitas, historico, tipos, tipos de uso, categorias de receitas, categorias de refeicoes, categorias de alimentos ou tags, o app salva localmente, incorpora antes as mudancas mais recentes da nuvem e envia o resultado.
 - Com a tabela adicionada a publicacao `supabase_realtime`, mudancas feitas em outro aparelho aparecem automaticamente nos aparelhos que estiverem abertos.
 - Exclusoes e renomeacoes tambem geram metadados de sincronizacao em `sync_meta`, evitando que itens removidos em um dispositivo voltem ao mesclar com dados antigos de outro dispositivo.
 - Os botoes `Sincronizar agora`, `Baixar da nuvem` e `Enviar para nuvem` permitem controle manual.

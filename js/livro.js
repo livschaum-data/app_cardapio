@@ -8,6 +8,7 @@ const rotulosLivro = {
 };
 let livroFocoAnterior = null;
 let livroReceitaAberta = null;
+let livroSecaoAtiva = 'acervo';
 
 function propriedadesLivro() {
     return [...new Set(['nome', 'categoria', 'tipos', 'tags', 'ingredientes', 'ingredientesTexto', 'modoPreparo',
@@ -36,40 +37,109 @@ function preencherOpcoesLivro(select, opcoes, padrao) {
     select.replaceChildren(...opcoes.map(([valor, titulo]) => new Option(titulo, valor)));
     select.value = opcoes.some(([valor]) => valor === anterior) ? anterior : padrao;
 }
-function atualizarFiltroLivro(renderizar = true) {
-    const chave = document.getElementById('livro-propriedade').value;
-    const valores = [...new Set(app.receitas.flatMap(receita => {
-        const valor = valorLivro(receita, chave);
-        return (Array.isArray(valor) ? valor : [valor]).map(textoLivro).filter(Boolean);
-    }))].sort((a, b) => a.localeCompare(b, 'pt-BR', {numeric: true}));
-    preencherOpcoesLivro(document.getElementById('livro-valor'), [['', 'Todos os valores'], ['__vazio__', 'Não preenchido'], ...valores.map(valor => ['valor:' + valor, valor])], '');
-    if (renderizar) renderizarLivro();
+function ordenarValoresLivro(valores) {
+    return [...valores].sort((a, b) => a.localeCompare(b, 'pt-BR', {numeric: true, sensitivity: 'base'}));
 }
-function selecionarReceitasLivro(receitas, {busca = '', propriedade = 'categoria', valor = '', ordem = 'nome', direcao = 'asc'} = {}) {
+function atualizarFiltrosLivro() {
+    const categorias = [...new Set(app.receitas
+        .map(receita => String(receita.categoria || '').trim())
+        .filter(Boolean))];
+    const tags = [...new Set(app.receitas.flatMap(receita =>
+        (Array.isArray(receita.tags) ? receita.tags : [])
+            .map(tag => String(tag || '').trim())
+            .filter(Boolean)
+    ))];
+
+    preencherOpcoesLivro(
+        document.getElementById('livro-filtro-categoria'),
+        [['', 'Todas as categorias'], ['__vazio__', 'Sem categoria'], ...ordenarValoresLivro(categorias).map(valor => [valor, valor])],
+        ''
+    );
+    preencherOpcoesLivro(
+        document.getElementById('livro-filtro-tag'),
+        [['', 'Todas as tags'], ['__vazio__', 'Sem tag'], ...ordenarValoresLivro(tags).map(valor => [valor, valor])],
+        ''
+    );
+}
+function selecionarReceitasLivro(receitas, {busca = '', categoria = '', tag = '', ordem = 'nome', direcao = 'asc'} = {}) {
     const termo = normalizarBuscaLivro(busca);
+    const ordemCategoria = ordem === 'categoria';
+    const multiplicador = direcao === 'desc' ? -1 : 1;
+
     return receitas.filter(receita => {
-        const conteudo = valorLivro(receita, propriedade);
-        const valores = (Array.isArray(conteudo) ? conteudo : [conteudo]).map(textoLivro).filter(Boolean);
-        return (!termo || propriedadesLivro().some(chave => normalizarBuscaLivro(valorLivro(receita, chave)).includes(termo))) &&
-            (!valor || (valor === '__vazio__' ? valores.length === 0 : valores.includes(valor.slice(6))));
+        const categoriaReceita = String(receita.categoria || '').trim();
+        const tagsReceita = (Array.isArray(receita.tags) ? receita.tags : [])
+            .map(item => String(item || '').trim())
+            .filter(Boolean);
+        const passaCategoria = !categoria ||
+            (categoria === '__vazio__' ? !categoriaReceita : categoriaReceita === categoria);
+        const passaTag = !tag ||
+            (tag === '__vazio__' ? tagsReceita.length === 0 : tagsReceita.includes(tag));
+        const passaBusca = !termo ||
+            propriedadesLivro().some(chave => normalizarBuscaLivro(valorLivro(receita, chave)).includes(termo));
+        return passaCategoria && passaTag && passaBusca;
     }).sort((a, b) => {
-        const av = valorLivro(a, ordem), bv = valorLivro(b, ordem);
-        const resultado = typeof av === 'number' && typeof bv === 'number' ? av - bv :
-            textoLivro(av).localeCompare(textoLivro(bv), 'pt-BR', {numeric: true, sensitivity: 'base'});
-        return (direcao === 'desc' ? -resultado : resultado) || textoLivro(a.nome).localeCompare(textoLivro(b.nome), 'pt-BR');
+        if (ordemCategoria) {
+            const categoriaA = String(a.categoria || '').trim();
+            const categoriaB = String(b.categoria || '').trim();
+            if (!categoriaA !== !categoriaB) return categoriaA ? -1 : 1;
+            const comparacaoCategoria = categoriaA.localeCompare(categoriaB, 'pt-BR', {numeric: true, sensitivity: 'base'}) * multiplicador;
+            if (comparacaoCategoria !== 0) return comparacaoCategoria;
+            return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', {numeric: true, sensitivity: 'base'}) ||
+                String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
+        }
+        return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', {numeric: true, sensitivity: 'base'}) * multiplicador ||
+            String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
     });
 }
 function renderizarLivro() {
+    const naAgenda = livroSecaoAtiva === 'agenda';
+    const painelAcervo = document.getElementById('livro-painel-acervo');
+    const painelAgenda = document.getElementById('livro-painel-agenda');
+    const abaAcervo = document.getElementById('livro-aba-acervo');
+    const abaAgenda = document.getElementById('livro-aba-agenda');
+
+    if (painelAcervo) painelAcervo.style.display = naAgenda ? 'none' : '';
+    if (painelAgenda) painelAgenda.style.display = naAgenda ? '' : 'none';
+    [[abaAcervo, !naAgenda], [abaAgenda, naAgenda]].forEach(([aba, ativa]) => {
+        if (!aba) return;
+        aba.classList.toggle('ativo', ativa);
+        aba.setAttribute('aria-selected', ativa ? 'true' : 'false');
+        aba.tabIndex = ativa ? 0 : -1;
+    });
+
+    if (naAgenda) {
+        if (typeof renderizarAgendaReceitas === 'function') renderizarAgendaReceitas();
+        return;
+    }
+
+    renderizarAcervoLivro();
+}
+function selecionarSecaoLivro(secao) {
+    livroSecaoAtiva = secao === 'agenda' ? 'agenda' : 'acervo';
+    renderizarLivro();
+}
+function navegarAbasLivro(evento) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(evento.key)) return;
+    evento.preventDefault();
+    const abas = ['acervo', 'agenda'];
+    const atual = livroSecaoAtiva === 'agenda' ? 1 : 0;
+    let proximo = atual;
+    if (evento.key === 'ArrowLeft') proximo = (atual + abas.length - 1) % abas.length;
+    if (evento.key === 'ArrowRight') proximo = (atual + 1) % abas.length;
+    if (evento.key === 'Home') proximo = 0;
+    if (evento.key === 'End') proximo = abas.length - 1;
+    selecionarSecaoLivro(abas[proximo]);
+    document.getElementById(`livro-aba-${abas[proximo]}`)?.focus();
+}
+function renderizarAcervoLivro() {
     const container = document.getElementById('livro-lista');
     if (!container) return;
-    const opcoes = propriedadesLivro().map(chave => [chave, rotuloLivro(chave)]);
-    preencherOpcoesLivro(document.getElementById('livro-propriedade'), opcoes, 'categoria');
-    preencherOpcoesLivro(document.getElementById('livro-ordem'), opcoes, 'nome');
-    atualizarFiltroLivro(false);
+    atualizarFiltrosLivro();
     const receitas = selecionarReceitasLivro(app.receitas, {
         busca: document.getElementById('livro-busca').value,
-        propriedade: document.getElementById('livro-propriedade').value,
-        valor: document.getElementById('livro-valor').value,
+        categoria: document.getElementById('livro-filtro-categoria').value,
+        tag: document.getElementById('livro-filtro-tag').value,
         ordem: document.getElementById('livro-ordem').value,
         direcao: document.getElementById('livro-direcao').value
     });
@@ -82,7 +152,14 @@ function renderizarLivro() {
         const botao = document.createElement('button');
         botao.type = 'button';
         botao.className = 'livro-linha';
-        botao.innerHTML = `<span class="livro-linha-nome">${escaparHtml(receita.nome)}</span><span class="livro-linha-categoria">${escaparHtml(receita.categoria || 'Receita')}</span><span class="livro-linha-tipos">${escaparHtml(obterTiposReceita(receita).join(' · '))}</span><span class="livro-linha-abrir" aria-hidden="true">›</span>`;
+        const tags = obterTagsReceita(receita);
+        const categoriaHtml = receita.categoria
+            ? renderizarBadgeCategoria(receita.categoria, 'receita')
+            : '<span class="livro-chip-vazio">Sem categoria</span>';
+        const tagsHtml = tags.length
+            ? tags.map(tag => renderizarBadgeTag(tag)).join('')
+            : '<span class="livro-chip-vazio">Sem tags</span>';
+        botao.innerHTML = `<span class="livro-linha-nome">${escaparHtml(receita.nome)}</span><span class="livro-linha-categoria">${categoriaHtml}</span><span class="livro-linha-tags">${tagsHtml}</span><span class="livro-linha-tipos">${escaparHtml(obterTiposReceita(receita).join(' · '))}</span><span class="livro-linha-abrir" aria-hidden="true">›</span>`;
         botao.addEventListener('click', () => abrirFichaLivro(receita.id));
         container.appendChild(botao);
     });
@@ -90,8 +167,8 @@ function renderizarLivro() {
 }
 function limparFiltrosLivro() {
     document.getElementById('livro-busca').value = '';
-    document.getElementById('livro-propriedade').value = 'categoria';
-    document.getElementById('livro-valor').value = '';
+    document.getElementById('livro-filtro-categoria').value = '';
+    document.getElementById('livro-filtro-tag').value = '';
     document.getElementById('livro-ordem').value = 'nome';
     document.getElementById('livro-direcao').value = 'asc';
     renderizarLivro();

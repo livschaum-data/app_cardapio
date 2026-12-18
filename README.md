@@ -36,7 +36,8 @@ como PWA pelo navegador (manifesto em `manifest.webmanifest`).
 - Categorias, tipos de refeição, tipos de uso e tags customizáveis
 
 ### Consulta e acompanhamento
-- Livro de receitas com busca e ficha de consulta
+- Livro de receitas com busca, filtros por categoria e tag, ordenação por nome ou categoria e ficha de consulta
+- Agenda de receitas dentro do livro: marca quais receitas serão feitas em cada mês de um ano, com cartão “Todos os meses”, visão por mês e visão por receita (independente do planejamento de refeições)
 - Contagem de itens por período (direta ou com receitas/refeições)
 - Registros independentes do planejamento (refeição, receita ou comida especial)
 
@@ -49,8 +50,8 @@ como PWA pelo navegador (manifesto em `manifest.webmanifest`).
 
 ## 🧪 Testes
 
-Os testes cobrem as partes puras: navegação de datas, mesclagem de sincronização
-e salvar/carregar do armazenamento local. Requer **Node.js 18+**.
+Os testes cobrem as partes puras: navegação de datas, mesclagem de sincronização,
+salvar/carregar do armazenamento local e regras da agenda de receitas. Requer **Node.js 18+**.
 
 ```bash
 npm test
@@ -86,23 +87,25 @@ Aplicativo_cardapio/
 │   ├── gerenciador-listas.js  # Componente de categorias/tipos/tags
 │   ├── app.js                 # Estado, telas e fluxos do app
 │   ├── livro.js               # Livro de receitas
+│   ├── agenda-receitas.js     # Agenda de receitas por mês/ano dentro do livro
 │   └── supabase-config.js     # URL e chave do Supabase
 ├── assets/icone/              # Ícones e favicon
 └── tests/                     # Testes do núcleo
 ```
 
 Os scripts são carregados na ordem: núcleo → gerenciador de listas → config da
-nuvem → app → livro. A versão dos assets fica em um único parâmetro `?v=` no
-`index.html`; ao publicar uma alteração, atualize esse valor nos `script`/`link`.
+nuvem → app → livro → agenda de receitas. A versão dos assets fica em um único
+parâmetro `?v=` no `index.html`; ao publicar uma alteração, atualize esse valor
+nos `script`/`link`.
 
 ---
 
 ## 💾 Dados e armazenamento
 
 As chaves do localStorage seguem o prefixo `cardapio_` (por exemplo,
-`cardapio_receitas`, `cardapio_planejamentos` e `cardapio_tags`). O estado da
-nuvem fica em `cardapio_sync_meta`, incluindo as exclusões que precisam ser
-propagadas para outros aparelhos.
+`cardapio_receitas`, `cardapio_planejamentos`, `cardapio_agenda_receitas` e
+`cardapio_tags`). O estado da nuvem fica em `cardapio_sync_meta`, incluindo as
+exclusões que precisam ser propagadas para outros aparelhos.
 
 ### Receita (exemplo)
 
@@ -136,6 +139,22 @@ propagadas para outros aparelhos.
   dia: "domingo",
   refeicao: "Almoço",
   tipo: "calendario"
+}
+```
+
+### Agenda de receitas (exemplo)
+
+Um registro por receita, ano e mês. `mes: 0` representa “Todos os meses” daquele ano
+e substitui os meses específicos da mesma receita/ano.
+
+```javascript
+{
+  id: "agenda_receita_001_2026_7",
+  receitaId: "receita_001",
+  ano: 2026,
+  mes: 7, // 1 a 12; 0 = todos os meses
+  dataCriacao: "2026-12-18T12:00:00.000Z",
+  dataAtualizacao: "2026-12-18T12:00:00.000Z"
 }
 ```
 

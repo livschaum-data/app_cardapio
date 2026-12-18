@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261214-seletor-semanal">
+    <link rel="stylesheet" href="css/style.css?v=20261218-acervo-chips">
 </head>
 <body>
     <div id="app">
@@ -232,21 +232,81 @@
         <div id="visao-livro" class="visao" style="display:none;">
             <div class="visao-header"><div><span>Coleção</span><h2>Livro de receitas</h2></div></div>
             <p class="texto-ajuda">Receitas cadastradas, organizadas para consulta rápida.</p>
-            <div class="controles livro-controles">
-                <label>Buscar<input id="livro-busca" type="search" placeholder="Buscar receita" oninput="renderizarLivro()"></label>
-                <div class="livro-controles-acoes"><button type="button" onclick="limparFiltrosLivro()">Limpar busca</button></div>
-                <select id="livro-propriedade" aria-hidden="true" tabindex="-1"></select>
-                <select id="livro-valor" aria-hidden="true" tabindex="-1"></select>
-                <select id="livro-ordem" aria-hidden="true" tabindex="-1"></select>
-                <select id="livro-direcao" aria-hidden="true" tabindex="-1"><option value="asc">Crescente</option><option value="desc">Decrescente</option></select>
+            <div class="livro-abas" role="tablist" aria-label="Seções do livro de receitas">
+                <button type="button" id="livro-aba-acervo" class="livro-aba ativo" role="tab" aria-selected="true" aria-controls="livro-painel-acervo" onclick="selecionarSecaoLivro('acervo')" onkeydown="navegarAbasLivro(event)">Acervo</button>
+                <button type="button" id="livro-aba-agenda" class="livro-aba" role="tab" aria-selected="false" aria-controls="livro-painel-agenda" tabindex="-1" onclick="selecionarSecaoLivro('agenda')" onkeydown="navegarAbasLivro(event)">Agenda de receitas</button>
             </div>
-            <p id="livro-contagem" class="texto-ajuda" aria-live="polite"></p>
-            <div id="livro-lista" class="livro-lista"></div>
+            <div id="livro-painel-acervo" role="tabpanel" aria-labelledby="livro-aba-acervo">
+                <div class="controles livro-controles">
+                    <label class="livro-campo-busca">Buscar<input id="livro-busca" type="search" placeholder="Buscar receita" oninput="renderizarLivro()"></label>
+                    <label>Categoria<select id="livro-filtro-categoria" onchange="renderizarLivro()"><option value="">Todas as categorias</option></select></label>
+                    <label>Tag<select id="livro-filtro-tag" onchange="renderizarLivro()"><option value="">Todas as tags</option></select></label>
+                    <label>Ordenar por<select id="livro-ordem" onchange="renderizarLivro()"><option value="nome">Nome</option><option value="categoria">Categoria</option></select></label>
+                    <label>Direção<select id="livro-direcao" onchange="renderizarLivro()"><option value="asc">Crescente</option><option value="desc">Decrescente</option></select></label>
+                    <div class="livro-controles-acoes"><button type="button" onclick="limparFiltrosLivro()">Limpar filtros</button></div>
+                </div>
+                <p id="livro-contagem" class="texto-ajuda" aria-live="polite"></p>
+                <div id="livro-lista" class="livro-lista"></div>
+            </div>
+            <div id="livro-painel-agenda" role="tabpanel" aria-labelledby="livro-aba-agenda" style="display:none;">
+                <div class="agenda-controles">
+                    <div class="agenda-visao" role="group" aria-label="Visualização da agenda">
+                        <button type="button" class="agenda-visao-btn ativo" data-agenda-visao="mes" aria-pressed="true" onclick="selecionarVisaoAgenda('mes')">Por mês</button>
+                        <button type="button" class="agenda-visao-btn" data-agenda-visao="receita" aria-pressed="false" onclick="selecionarVisaoAgenda('receita')">Por receita</button>
+                    </div>
+                    <label class="agenda-ano-label">Ano
+                        <select id="agenda-ano" onchange="mudarAnoAgenda(this.value)" aria-label="Ano da agenda"></select>
+                    </label>
+                    <div id="agenda-controles-receita" class="agenda-controles-receita" style="display:none;">
+                        <input type="search" id="agenda-busca" placeholder="Buscar receita, categoria ou tag..." oninput="renderizarAgendaReceitas()" aria-label="Buscar receita na agenda">
+                        <select id="agenda-filtro" onchange="renderizarAgendaReceitas()" aria-label="Filtrar receitas por meses marcados">
+                            <option value="todas">Todas as receitas</option>
+                            <option value="com">Com meses marcados</option>
+                            <option value="sem">Sem meses marcados</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="texto-ajuda">Marque em quais meses do ano cada receita será feita. A agenda é independente do planejamento de refeições.</p>
+                <p id="agenda-contagem" class="texto-ajuda" aria-live="polite"></p>
+                <div id="agenda-receitas-conteudo"></div>
+            </div>
         </div>
 
         <div id="modal-ficha-livro" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="livro-ficha-titulo">
             <div class="modal-content livro-ficha-modal">
                 <article id="livro-ficha" class="livro-ficha"></article>
+            </div>
+        </div>
+
+        <div id="modal-agenda-receitas" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="agenda-modal-titulo">
+            <div class="modal-content agenda-modal-content">
+                <button type="button" class="btn-fechar" onclick="fecharModal('modal-agenda-receitas')" aria-label="Fechar">x</button>
+                <h2 id="agenda-modal-titulo">Adicionar receitas</h2>
+                <p id="agenda-modal-ajuda" class="texto-ajuda"></p>
+                <input type="search" id="agenda-modal-busca" class="agenda-modal-busca" placeholder="Buscar receita..." oninput="renderizarListaSelecaoAgenda()" aria-label="Buscar receita para adicionar">
+                <div id="agenda-modal-lista" class="agenda-selecao-lista"></div>
+                <p id="agenda-modal-vazio" class="sem-resultados" style="display:none;"></p>
+                <div class="agenda-modal-acoes">
+                    <button type="button" class="btn-secundario" onclick="fecharModal('modal-agenda-receitas')">Cancelar</button>
+                    <button type="button" class="btn-principal" id="agenda-modal-confirmar" onclick="confirmarAdicaoReceitasAgenda()" disabled>Adicionar</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-agenda-meses" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="agenda-editar-titulo">
+            <div class="modal-content agenda-modal-content">
+                <button type="button" class="btn-fechar" onclick="fecharModal('modal-agenda-meses')" aria-label="Fechar">x</button>
+                <h2 id="agenda-editar-titulo">Editar meses</h2>
+                <p id="agenda-editar-ajuda" class="texto-ajuda"></p>
+                <label class="agenda-editar-todos">
+                    <input type="checkbox" id="agenda-editar-todos" onchange="alternarTodosMesesAgenda(this)">
+                    <span>Todos os meses</span>
+                </label>
+                <div id="agenda-editar-meses" class="agenda-editar-meses"></div>
+                <div class="agenda-modal-acoes">
+                    <button type="button" class="btn-secundario" onclick="fecharModal('modal-agenda-meses')">Cancelar</button>
+                    <button type="button" class="btn-principal" onclick="salvarMesesAgendaModal()">Salvar</button>
+                </div>
             </div>
         </div>
 
@@ -711,11 +771,12 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261214-seletor-semanal"></script>
-    <script src="js/gerenciador-listas.js?v=20261214-seletor-semanal"></script>
-    <script src="js/supabase-config.js?v=20261214-seletor-semanal"></script>
+    <script src="js/nucleo-cardapio.js?v=20261218-acervo-chips"></script>
+    <script src="js/gerenciador-listas.js?v=20261218-acervo-chips"></script>
+    <script src="js/supabase-config.js?v=20261218-acervo-chips"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261214-seletor-semanal"></script>
-    <script src="js/livro.js?v=20261214-seletor-semanal"></script>
+    <script src="js/app.js?v=20261218-acervo-chips"></script>
+    <script src="js/livro.js?v=20261218-acervo-chips"></script>
+    <script src="js/agenda-receitas.js?v=20261218-acervo-chips"></script>
 </body>
 </html>

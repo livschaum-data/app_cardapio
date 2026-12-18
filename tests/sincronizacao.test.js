@@ -11,6 +11,7 @@ function dadosBase(extras = {}) {
         receitas: [],
         refeicoes: [],
         planejamentos: [],
+        agendaReceitas: [],
         historico: [],
         tiposRefeicao: [],
         tiposUso: [],
@@ -154,4 +155,80 @@ test('a data global mais recente e mantida na mesclagem', () => {
         nucleo.mesclarDadosCardapio(locais, remotos).atualizadoEm,
         remotos.atualizadoEm
     );
+});
+
+test('agenda de receitas mantem meses diferentes da mesma receita entre aparelhos', () => {
+    const locais = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [{ receitaId: 'r1', ano: 2026, mes: 7, dataAtualizacao: diasAtras(3) }],
+    });
+    const remotos = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [{ receitaId: 'r1', ano: 2026, mes: 12, dataAtualizacao: diasAtras(2) }],
+    });
+
+    const mesclado = nucleo.mesclarDadosCardapio(locais, remotos);
+    assert.deepEqual(
+        mesclado.agendaReceitas.map(item => item.mes).sort((a, b) => a - b),
+        [7, 12]
+    );
+});
+
+test('exclusao de um mes da agenda nao remove os outros meses', () => {
+    const locais = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [{ receitaId: 'r1', ano: 2026, mes: 12, dataAtualizacao: diasAtras(4) }],
+        syncMeta: {
+            deletados: {
+                agendaReceitas: { 'r1|2026|7': diasAtras(0) },
+            },
+        },
+    });
+    const remotos = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [
+            { receitaId: 'r1', ano: 2026, mes: 7, dataAtualizacao: diasAtras(4) },
+            { receitaId: 'r1', ano: 2026, mes: 12, dataAtualizacao: diasAtras(1) },
+        ],
+    });
+
+    const mesclado = nucleo.mesclarDadosCardapio(locais, remotos);
+    assert.deepEqual(mesclado.agendaReceitas.map(item => item.mes), [12]);
+});
+
+test('todos os meses vence meses especificos antigos na mesclagem', () => {
+    const locais = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [{ receitaId: 'r1', ano: 2026, mes: 0, dataAtualizacao: diasAtras(1) }],
+    });
+    const remotos = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [
+            { receitaId: 'r1', ano: 2026, mes: 3, dataAtualizacao: diasAtras(3) },
+            { receitaId: 'r1', ano: 2026, mes: 8, dataAtualizacao: diasAtras(3) },
+        ],
+    });
+
+    const mesclado = nucleo.mesclarDadosCardapio(locais, remotos);
+    assert.equal(mesclado.agendaReceitas.length, 1);
+    assert.equal(mesclado.agendaReceitas[0].mes, 0);
+});
+
+test('agenda de receita removida nao sobrevive a mesclagem', () => {
+    const locais = dadosBase({
+        agendaReceitas: [{ receitaId: 'r1', ano: 2026, mes: 7, dataAtualizacao: diasAtras(1) }],
+    });
+    const remotos = dadosBase({
+        receitas: [{ id: 'r1', nome: 'Bolo', dataAtualizacao: diasAtras(5) }],
+        agendaReceitas: [{ receitaId: 'r1', ano: 2026, mes: 7, dataAtualizacao: diasAtras(1) }],
+        syncMeta: {
+            deletados: {
+                receitas: { r1: diasAtras(0) },
+            },
+        },
+    });
+
+    const mesclado = nucleo.mesclarDadosCardapio(locais, remotos);
+    assert.deepEqual(mesclado.receitas, []);
+    assert.deepEqual(mesclado.agendaReceitas, []);
 });

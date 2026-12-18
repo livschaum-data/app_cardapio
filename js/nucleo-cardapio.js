@@ -17,6 +17,7 @@
         'receitas',
         'refeicoes',
         'planejamentos',
+        'agendaReceitas',
         'historico',
         'tiposRefeicao',
         'tiposUso',
@@ -361,6 +362,198 @@
         ].join('|');
     }
 
+    /* ---------- Agenda de receitas (meses do ano) ---------- */
+
+    function obterAnoAgenda(ano) {
+        const numero = Number(ano);
+        return Number.isInteger(numero) && numero >= 1900 && numero <= 3000 ? numero : null;
+    }
+
+    function obterMesAgenda(mes) {
+        const numero = Number(mes);
+        return Number.isInteger(numero) && numero >= 0 && numero <= 12 ? numero : null;
+    }
+
+    function chaveAgendaReceita(item) {
+        const receitaId = String(item?.receitaId || '').trim();
+        const ano = obterAnoAgenda(item?.ano);
+        const mes = obterMesAgenda(item?.mes);
+        if (!receitaId || ano === null || mes === null) return '';
+        return `${receitaId}|${ano}|${mes}`;
+    }
+
+    function normalizarAgendaReceita(item) {
+        if (!item || typeof item !== 'object') return null;
+
+        const receitaId = String(item.receitaId || '').trim();
+        const ano = obterAnoAgenda(item.ano);
+        const mes = obterMesAgenda(item.mes);
+        if (!receitaId || ano === null || mes === null) return null;
+
+        return {
+            ...item,
+            id: String(item.id || `agenda_${receitaId}_${ano}_${mes === 0 ? 'todos' : mes}`),
+            receitaId,
+            ano,
+            mes,
+        };
+    }
+
+    function normalizarAgendaReceitas(lista) {
+        const porChave = new Map();
+
+        (Array.isArray(lista) ? lista : []).forEach(item => {
+            const normalizado = normalizarAgendaReceita(item);
+            if (!normalizado) return;
+
+            const chave = chaveAgendaReceita(normalizado);
+            const existente = porChave.get(chave);
+            if (!existente || obterTimestampItem(normalizado) > obterTimestampItem(existente)) {
+                porChave.set(chave, normalizado);
+            }
+        });
+
+        // "Todos os meses" (mes 0) substitui os meses específicos da mesma receita/ano.
+        const anuais = new Set();
+        porChave.forEach(item => {
+            if (item.mes === 0) anuais.add(`${item.receitaId}|${item.ano}`);
+        });
+
+        return Array.from(porChave.values()).filter(item =>
+            item.mes === 0 || !anuais.has(`${item.receitaId}|${item.ano}`)
+        );
+    }
+
+    function definirMesesReceita(agendaReceitas, receitaId, ano, opcoes = {}, agora = new Date().toISOString()) {
+        const idReceita = String(receitaId || '').trim();
+        const anoNumero = obterAnoAgenda(ano);
+        const base = normalizarAgendaReceitas(agendaReceitas);
+
+        if (!idReceita || anoNumero === null) {
+            return { agendaReceitas: base, adicionados: [], removidos: [], alterado: false };
+        }
+
+        const todos = Boolean(opcoes?.todos);
+        const mesesDesejados = todos ? [0] : Array.from(new Set(
+            (Array.isArray(opcoes?.meses) ? opcoes.meses : [])
+                .map(obterMesAgenda)
+                .filter(mes => mes !== null && mes >= 1 && mes <= 12)
+        )).sort((a, b) => a - b);
+
+        const pertence = item => item.receitaId === idReceita && item.ano === anoNumero;
+        const atuais = base.filter(pertence);
+        const atuaisPorChave = new Map(atuais.map(item => [chaveAgendaReceita(item), item]));
+        const chavesDesejadas = new Set(
+            mesesDesejados.map(mes => `${idReceita}|${anoNumero}|${mes}`)
+        );
+
+        const removidos = atuais.filter(item => !chavesDesejadas.has(chaveAgendaReceita(item)));
+        const adicionados = mesesDesejados
+            .filter(mes => !atuaisPorChave.has(`${idReceita}|${anoNumero}|${mes}`))
+            .map(mes => ({
+                id: `agenda_${idReceita}_${anoNumero}_${mes === 0 ? 'todos' : mes}`,
+                receitaId: idReceita,
+                ano: anoNumero,
+                mes,
+                dataCriacao: agora,
+                dataAtualizacao: agora,
+            }));
+
+        if (!removidos.length && !adicionados.length) {
+            return { agendaReceitas: base, adicionados: [], removidos: [], alterado: false };
+        }
+
+        const agendaAtualizada = base
+            .filter(item => !pertence(item))
+            .concat(
+                atuais.filter(item => chavesDesejadas.has(chaveAgendaReceita(item))),
+                adicionados
+            );
+
+        return {
+            agendaReceitas: agendaAtualizada,
+            adicionados,
+            removidos,
+            alterado: true,
+        };
+    }
+
+    function listarAgendaPorMes(agendaReceitas, receitas, ano) {
+        const anoNumero = obterAnoAgenda(ano);
+        const meses = {};
+        for (let mes = 1; mes <= 12; mes += 1) meses[mes] = [];
+        const todos = [];
+
+        if (anoNumero === null) return { ano: anoNumero, meses, todos };
+
+        const receitasPorId = new Map(
+            (Array.isArray(receitas) ? receitas : [])
+                .filter(receita => receita && String(receita.id || '').trim())
+                .map(receita => [String(receita.id), receita])
+        );
+
+        const ordenar = (a, b) =>
+            String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity: 'base' }) ||
+            String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
+
+        normalizarAgendaReceitas(agendaReceitas).forEach(item => {
+            if (item.ano !== anoNumero) return;
+
+            const receita = receitasPorId.get(item.receitaId);
+            if (!receita) return;
+
+            if (item.mes === 0) todos.push(receita);
+            else meses[item.mes].push(receita);
+        });
+
+        Object.keys(meses).forEach(mes => meses[mes].sort(ordenar));
+        todos.sort(ordenar);
+
+        return { ano: anoNumero, meses, todos };
+    }
+
+    function listarMesesDaReceita(agendaReceitas, receitaId, ano) {
+        const idReceita = String(receitaId || '').trim();
+        const anoNumero = obterAnoAgenda(ano);
+        const resultado = { todos: false, meses: [] };
+
+        if (!idReceita || anoNumero === null) return resultado;
+
+        normalizarAgendaReceitas(agendaReceitas).forEach(item => {
+            if (item.receitaId !== idReceita || item.ano !== anoNumero) return;
+            if (item.mes === 0) resultado.todos = true;
+            else resultado.meses.push(item.mes);
+        });
+
+        if (resultado.todos) resultado.meses = [];
+        resultado.meses.sort((a, b) => a - b);
+        return resultado;
+    }
+
+    function resumirAgendaReceitas(agendaReceitas, receitas, ano) {
+        const anoNumero = obterAnoAgenda(ano);
+        const idsValidos = new Set(
+            (Array.isArray(receitas) ? receitas : [])
+                .filter(receita => receita && String(receita.id || '').trim())
+                .map(receita => String(receita.id))
+        );
+        const receitasComAgenda = new Set();
+        let totalMarcacoes = 0;
+
+        if (anoNumero !== null) {
+            normalizarAgendaReceitas(agendaReceitas).forEach(item => {
+                if (item.ano !== anoNumero || !idsValidos.has(item.receitaId)) return;
+                receitasComAgenda.add(item.receitaId);
+                totalMarcacoes += 1;
+            });
+        }
+
+        return {
+            receitasComAgenda: receitasComAgenda.size,
+            totalMarcacoes,
+        };
+    }
+
     function aplicarExclusoesRelacionadas(dados) {
         const meta = normalizarSyncMeta(dados.syncMeta);
         const categoriaExcluida = nome => Boolean(meta.deletados.categorias[normalizarNomeAlimento(nome)]);
@@ -397,11 +590,21 @@
         const preferirConfiguracoesLocais = configuracoesLocal >= configuracoesRemotas;
         const localSemHistorico = !atualizadoLocal && atualizadoRemoto;
         const syncMeta = mesclarSyncMeta(local.syncMeta, remoto.syncMeta);
+        const receitas = mesclarListaPorChave(local.receitas, remoto.receitas, chaveReceita, 'receitas', syncMeta);
+        const idsReceitas = new Set(
+            receitas
+                .filter(receita => receita && String(receita.id || '').trim())
+                .map(receita => String(receita.id))
+        );
+        const agendaReceitas = normalizarAgendaReceitas(
+            mesclarListaPorChave(local.agendaReceitas, remoto.agendaReceitas, chaveAgendaReceita, 'agendaReceitas', syncMeta)
+        ).filter(item => idsReceitas.has(item.receitaId));
         const dados = {
             alimentos: mesclarListaPorChave(local.alimentos, remoto.alimentos, chaveAlimento, 'alimentos', syncMeta),
-            receitas: mesclarListaPorChave(local.receitas, remoto.receitas, chaveReceita, 'receitas', syncMeta),
+            receitas,
             refeicoes: mesclarListaPorChave(local.refeicoes, remoto.refeicoes, chaveRefeicao, 'refeicoes', syncMeta),
             planejamentos: mesclarListaPorChave(local.planejamentos, remoto.planejamentos, chavePlanejamento, 'planejamentos', syncMeta),
+            agendaReceitas,
             historico: mesclarListaPorChave(local.historico, remoto.historico, chaveHistorico, 'historico', syncMeta),
             tiposRefeicao: mesclarListaTexto(localSemHistorico ? [] : local.tiposRefeicao, remoto.tiposRefeicao, 'tiposRefeicao', syncMeta, preferirConfiguracoesLocais),
             tiposUso: mesclarListaTexto(localSemHistorico ? [] : local.tiposUso, remoto.tiposUso, 'tiposUso', syncMeta, preferirConfiguracoesLocais),
@@ -431,6 +634,7 @@
         receitas: 'cardapio_receitas',
         refeicoes: 'cardapio_refeicoes',
         planejamentos: 'cardapio_planejamentos',
+        agendaReceitas: 'cardapio_agenda_receitas',
         historico: 'cardapio_historico',
         tiposRefeicao: 'cardapio_tipos',
         tiposUso: 'cardapio_tipos_uso',
@@ -462,6 +666,7 @@
             receitas: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.receitas, []),
             refeicoes: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.refeicoes, []),
             planejamentos: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.planejamentos, []),
+            agendaReceitas: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.agendaReceitas, []),
             historico: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.historico, []),
             tiposRefeicao: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.tiposRefeicao, padroes.tiposRefeicao),
             tiposUso: lerJSONArmazenado(armazenamento, CHAVES_ARMAZENAMENTO.tiposUso, padroes.tiposUso),
@@ -536,6 +741,12 @@
         chaveRefeicao,
         chavePlanejamento,
         chaveHistorico,
+        chaveAgendaReceita,
+        normalizarAgendaReceitas,
+        definirMesesReceita,
+        listarAgendaPorMes,
+        listarMesesDaReceita,
+        resumirAgendaReceitas,
         aplicarExclusoesRelacionadas,
         mesclarDadosCardapio,
         lerJSONArmazenado,

@@ -29,6 +29,7 @@ function dadosExemplo() {
         receitas: [{ id: 'r1', nome: 'Bolo', categoria: 'Doce', tags: ['vegano'] }],
         refeicoes: [{ id: 'm1', nome: 'Almoço completo' }],
         planejamentos: [{ id: 'p1', refeicao: 'Almoço', data: '2026-12-06' }],
+        agendaReceitas: [{ id: 'agenda_r1_2026_7', receitaId: 'r1', ano: 2026, mes: 7 }],
         historico: [{ id: 'h1', nome: 'Bolo', data: '2026-12-05' }],
         tiposRefeicao: ['Almoço', 'Jantar'],
         tiposUso: ['Almoço'],
@@ -54,6 +55,7 @@ test('salvar e carregar preserva os dados do cardapio', () => {
     assert.deepEqual(carregados.receitas, dados.receitas);
     assert.deepEqual(carregados.refeicoes, dados.refeicoes);
     assert.deepEqual(carregados.planejamentos, dados.planejamentos);
+    assert.deepEqual(carregados.agendaReceitas, dados.agendaReceitas);
     assert.deepEqual(carregados.historico, dados.historico);
     assert.deepEqual(carregados.tiposRefeicao, dados.tiposRefeicao);
     assert.deepEqual(carregados.categorias, dados.categorias);
@@ -68,6 +70,7 @@ test('o carregamento usa os padroes quando o armazenamento esta vazio', () => {
 
     assert.deepEqual(carregados.alimentos, []);
     assert.deepEqual(carregados.receitas, []);
+    assert.deepEqual(carregados.agendaReceitas, []);
     assert.deepEqual(carregados.tiposRefeicao, padroes.tiposRefeicao);
     assert.deepEqual(carregados.categorias, padroes.categorias);
     assert.deepEqual(carregados.tags, padroes.tags);
