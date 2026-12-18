@@ -5519,7 +5519,7 @@ body {
 #visao-livro .livro-controles label:first-child { grid-column: auto; }
 #visao-livro .livro-controles > select[aria-hidden="true"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .livro-lista { display: flex; flex-direction: column; gap: 0; }
-.livro-linha { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.25fr) 24px; gap: 12px; align-items: center; width: 100%; min-height: 58px; border: 0; border-bottom: 1px solid var(--cor-borda); border-radius: 0; background: transparent; color: var(--cor-texto); padding: 10px 14px; text-align: left; font: inherit; cursor: pointer; }
+.livro-linha { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, .95fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto 24px; gap: 10px; align-items: center; width: 100%; min-height: 58px; border: 0; border-bottom: 1px solid var(--cor-borda); border-radius: 0; background: transparent; color: var(--cor-texto); padding: 10px 14px; text-align: left; font: inherit; cursor: pointer; }
 .livro-linha:first-child { border-top: 1px solid var(--cor-borda); }
 .livro-linha:hover { background: color-mix(in srgb, var(--cor-destaque, #e59b62) 8%, transparent); box-shadow: none; }
 .livro-linha-nome { font-weight: 600; }
@@ -5530,7 +5530,8 @@ body {
     #visao-livro .livro-controles { align-items: stretch; flex-direction: column; }
     .livro-linha { grid-template-columns: minmax(0, 1fr) 24px; gap: 5px 12px; }
     .livro-linha-categoria, .livro-linha-tags, .livro-linha-tipos { grid-column: 1; font-size: .78rem; }
-    .livro-linha-abrir { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+    #livro-painel-acervo .livro-linha-planejar { grid-column: 1; justify-self: start; margin-top: 2px; }
+    .livro-linha-abrir { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
 }
 
 /* ==================== AGENDA DE RECEITAS (LIVRO) ==================== */
@@ -5650,6 +5651,21 @@ body {
 #livro-painel-acervo .livro-linha .badge-tag { display: inline-flex; align-items: center; max-width: 100%; margin: 0; padding: 3px 9px; border-width: 1px; border-style: solid; border-radius: 999px; font: 600 11.5px/1.35 'Segoe UI', sans-serif; white-space: normal; overflow-wrap: anywhere; }
 #livro-painel-acervo .livro-linha .badge-categoria { border-color: color-mix(in srgb, var(--categoria-cor) 78%, #000); background: var(--categoria-cor); color: var(--categoria-texto); }
 #livro-painel-acervo .livro-chip-vazio { color: var(--cor-texto-suave); font-size: .78rem; opacity: .75; }
+#livro-painel-acervo .livro-linha-nome { min-width: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+#livro-painel-acervo .livro-linha-nome:hover { color: #8b4513; text-decoration: underline; }
+#livro-painel-acervo .livro-linha-nome:focus-visible { outline: 2px solid #334b3c; outline-offset: 2px; }
+#livro-painel-acervo .livro-linha-planejar { display: inline-flex; align-items: center; justify-content: center; justify-self: end; min-height: 32px; padding: 5px 9px; border: 1px solid #98aa91; border-radius: 8px; background: #fffdf8; color: #334b3c; font: 600 12px 'Segoe UI', sans-serif; white-space: nowrap; cursor: pointer; }
+#livro-painel-acervo .livro-linha-planejar:hover { background: #e4efe1; }
+#livro-painel-acervo .livro-linha-planejar:focus-visible { outline: 2px solid #334b3c; outline-offset: 2px; }
+.livro-planejar-modal { max-width: 430px; }
+.livro-planejar-modal h2 { margin-bottom: 8px; color: #334b3c; }
+.livro-planejar-receita { margin: 0 0 6px; color: #334b3c; font: 600 18px Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+.livro-planejar-modal .form-grupo { margin-bottom: 12px; }
+.livro-planejar-modal .form-grupo select { width: 100%; height: 42px; min-height: 42px; padding: 8px 10px; border: 1px solid #d9d0c2; border-radius: 8px; background: #fff; color: var(--cor-texto); font: inherit; font-size: 15px; }
+.livro-planejar-status { min-height: 40px; margin: 4px 0 12px; }
+.livro-planejar-acoes { display: flex; justify-content: flex-end; gap: 10px; }
+.livro-planejar-acoes .btn-secundario { background: #f1efe9; color: #37352e; }
+.livro-planejar-acoes .btn-principal:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
 
 /* Lista de alimentos: coluna de categoria, filtros e ordenacao */
 #lista-alimentos .cadastro-linha-alimento { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.5fr) 34px; gap: 12px 14px; }

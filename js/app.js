@@ -4229,6 +4229,7 @@ function salvarReceita(e) {
 
 function renderizarReceitas() {
     const container = document.getElementById('lista-receitas');
+    if (!container) return;
     container.innerHTML = '';
 
     if (app.receitas.length === 0) {
@@ -4248,6 +4249,8 @@ function renderizarReceitas() {
         `;
         container.appendChild(linha);
     });
+
+    filtrarReceitas();
 }
 
 function editarReceita(id) {
@@ -4299,16 +4302,15 @@ function deletarReceita(id) {
 }
 
 function filtrarReceitas() {
-    const termo = document.getElementById('busca-receitas').value.toLowerCase();
-    const categoria = document.getElementById('filtro-categoria').value;
+    const busca = document.getElementById('busca-receitas');
+    if (!busca) return;
 
-    const cards = document.querySelectorAll('#lista-receitas .cadastro-linha-receita');
-    cards.forEach(card => {
-        const nome = card.querySelector('h3').textContent.toLowerCase();
-        const temCategoria = !categoria || card.textContent.includes(categoria);
-        const temTermo = nome.includes(termo);
-
-        card.style.display = temTermo && temCategoria ? '' : 'none';
+    const termo = busca.value.toLowerCase();
+    const categoria = document.getElementById('filtro-categoria')?.value || '';
+    document.querySelectorAll('#lista-receitas .cadastro-linha-receita').forEach(card => {
+        const passaBusca = card.textContent.toLowerCase().includes(termo);
+        const passaCategoria = !categoria || card.dataset.categoria === categoria;
+        card.style.display = passaBusca && passaCategoria ? '' : 'none';
     });
 }
 

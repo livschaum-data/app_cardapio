@@ -173,15 +173,26 @@ function renderizarAcervoLivro() {
         container.innerHTML = '<p class="sem-resultados">Nenhuma receita encontrada.</p>';
     }
     receitas.forEach(receita => {
-        const botao = document.createElement('button');
-        botao.type = 'button';
-        botao.className = 'livro-linha';
+        const linha = document.createElement('div');
+        linha.className = 'livro-linha';
         const categoriaHtml = receita.categoria
             ? renderizarBadgeCategoria(receita.categoria, 'receita')
             : '<span class="livro-chip-vazio">Sem categoria</span>';
         const tagsHtml = obterTagsReceita(receita).map(tag => renderizarBadgeTag(tag)).join('');
-        botao.innerHTML = `<span class="livro-linha-nome">${escaparHtml(receita.nome)}</span><span class="livro-linha-categoria">${categoriaHtml}</span><span class="livro-linha-tags">${tagsHtml}</span><span class="livro-linha-tipos">${escaparHtml(obterTiposReceita(receita).join(' · '))}</span><span class="livro-linha-abrir" aria-hidden="true">›</span>`;        botao.addEventListener('click', () => abrirFichaLivro(receita.id));
-        container.appendChild(botao);
+        linha.innerHTML = `
+            <button type="button" class="livro-linha-nome" title="Abrir ficha de ${escaparHtml(receita.nome)}">${escaparHtml(receita.nome)}</button>
+            <span class="livro-linha-categoria">${categoriaHtml}</span>
+            <span class="livro-linha-tags">${tagsHtml}</span>
+            <span class="livro-linha-tipos">${escaparHtml(obterTiposReceita(receita).join(' · '))}</span>
+            <button type="button" class="livro-linha-planejar" title="Adicionar ao planejamento" aria-label="Adicionar ${escaparHtml(receita.nome)} ao planejamento">+ Planejar</button>
+            <span class="livro-linha-abrir" aria-hidden="true">›</span>
+        `;
+        linha.addEventListener('click', () => abrirFichaLivro(receita.id));
+        linha.querySelector('.livro-linha-planejar').addEventListener('click', evento => {
+            evento.stopPropagation();
+            if (typeof abrirModalPlanejarReceitaLivro === 'function') abrirModalPlanejarReceitaLivro(receita.id);
+        });
+        container.appendChild(linha);
     });
     if (livroReceitaAberta) preencherFichaLivro(livroReceitaAberta);
 }

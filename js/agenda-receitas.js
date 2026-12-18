@@ -23,6 +23,7 @@ const agendaUi = {
     selecionadosAdicao: new Set(),
     contextoAdicao: null,
     contextoEdicao: null,
+    contextoPlanejarReceita: null,
 };
 
 function obterRotuloMesAgenda(mes) {
@@ -485,6 +486,120 @@ function salvarMesesAgendaModal() {
     if (todos) mostrarAvisoTemporario('Receita marcada em Todos os meses.');
     else if (meses.length) mostrarAvisoTemporario('Meses atualizados.');
     else mostrarAvisoTemporario('Receita removida da agenda.');
+}
+
+/* ---------- Modal: adicionar receita do acervo ao planejamento (ano e mes) ---------- */
+
+function obterAnosDisponiveisAgenda(anoExtra = null) {
+    const anoAtual = new Date().getFullYear();
+    const anos = new Set();
+    for (let ano = anoAtual - 1; ano <= anoAtual + 5; ano += 1) anos.add(ano);
+    if (Number.isInteger(anoExtra)) anos.add(anoExtra);
+    return [...anos].sort((a, b) => a - b);
+}
+
+function abrirModalPlanejarReceitaLivro(receitaId) {
+    const receita = app.receitas.find(item => String(item.id) === String(receitaId));
+    if (!receita) return;
+
+    const anoInicial = Number.isInteger(agendaUi.ano) ? agendaUi.ano : new Date().getFullYear();
+    agendaUi.contextoPlanejarReceita = { receitaId: String(receita.id) };
+
+    document.getElementById('livro-planejar-receita').textContent = receita.nome;
+
+    const anoSelect = document.getElementById('livro-planejar-ano');
+    anoSelect.innerHTML = obterAnosDisponiveisAgenda(anoInicial)
+        .map(ano => `<option value="${ano}">${ano}</option>`)
+        .join('');
+    anoSelect.value = String(anoInicial);
+
+    const mesSelect = document.getElementById('livro-planejar-mes');
+    mesSelect.innerHTML = AGENDA_MESES
+        .map(item => `<option value="${item.numero}">${escaparHtml(item.nome)}</option>`)
+        .join('') + '<option value="0">Todos os meses</option>';
+    mesSelect.value = String(new Date().getMonth() + 1);
+
+    atualizarStatusPlanejamentoReceitaLivro();
+    abrirModal('modal-livro-planejar');
+}
+
+function atualizarStatusPlanejamentoReceitaLivro() {
+    const ctx = agendaUi.contextoPlanejarReceita;
+    const status = document.getElementById('livro-planejar-status');
+    const confirmar = document.getElementById('livro-planejar-confirmar');
+    if (!ctx || !status || !confirmar) return;
+
+    const ano = Number(document.getElementById('livro-planejar-ano')?.value);
+    const mes = Number(document.getElementById('livro-planejar-mes')?.value);
+    if (!Number.isInteger(ano) || !Number.isInteger(mes)) return;
+
+    const info = window.NucleoCardapio.listarMesesDaReceita(app.agendaReceitas, ctx.receitaId, ano);
+    const jaPlanejada = mes === 0 ? info.todos : (info.todos || info.meses.includes(mes));
+    const existentes = info.todos
+        ? ['Todos os meses']
+        : info.meses.map(item => obterRotuloCurtoMesAgenda(item));
+    const detalhe = existentes.length
+        ? ` Já planejada em ${ano}: ${existentes.join(', ')}.`
+        : '';
+
+    if (mes === 0) {
+        if (jaPlanejada) {
+            status.textContent = `Esta receita já está em Todos os meses de ${ano}.`;
+        } else if (info.meses.length) {
+            status.textContent = `A receita passará para Todos os meses de ${ano}; os meses específicos serão substituídos.${detalhe}`;
+        } else {
+            status.textContent = `A receita será marcada em Todos os meses de ${ano}.`;
+        }
+    } else if (jaPlanejada) {
+        status.textContent = info.todos
+            ? `Esta receita já está em Todos os meses de ${ano}.`
+            : `Esta receita já está em ${obterRotuloMesAgenda(mes)} de ${ano}.`;
+    } else {
+        status.textContent = `A receita será adicionada em ${obterRotuloMesAgenda(mes)} de ${ano}.${detalhe}`;
+    }
+
+    confirmar.disabled = Boolean(jaPlanejada);
+    confirmar.textContent = jaPlanejada ? 'Já planejada' : 'Adicionar';
+}
+
+function confirmarPlanejamentoReceitaLivro() {
+    const ctx = agendaUi.contextoPlanejarReceita;
+    if (!ctx) return;
+
+    const receita = app.receitas.find(item => String(item.id) === ctx.receitaId);
+    if (!receita) {
+        fecharModal('modal-livro-planejar');
+        return;
+    }
+
+    const ano = Number(document.getElementById('livro-planejar-ano')?.value);
+    const mes = Number(document.getElementById('livro-planejar-mes')?.value);
+    if (!Number.isInteger(ano) || !Number.isInteger(mes)) return;
+
+    const info = window.NucleoCardapio.listarMesesDaReceita(app.agendaReceitas, ctx.receitaId, ano);
+    const jaPlanejada = mes === 0 ? info.todos : (info.todos || info.meses.includes(mes));
+    if (jaPlanejada) {
+        atualizarStatusPlanejamentoReceitaLivro();
+        return;
+    }
+
+    const salvo = executarAlteracaoAgenda(() => {
+        aplicarDefinicaoAgenda(
+            ctx.receitaId,
+            ano,
+            mes === 0 ? { todos: true, meses: [] } : { todos: false, meses: [...info.meses, mes] }
+        );
+    });
+    if (!salvo) return;
+
+    fecharModal('modal-livro-planejar');
+    agendaUi.contextoPlanejarReceita = null;
+
+    if (mes === 0) {
+        mostrarAvisoTemporario(`${receita.nome} ${info.meses.length ? 'movida para' : 'adicionada em'} Todos os meses de ${ano}.`);
+    } else {
+        mostrarAvisoTemporario(`${receita.nome} adicionada em ${obterRotuloMesAgenda(mes)} de ${ano}.`);
+    }
 }
 
 /* Opcoes do modal de edicao prontas quando o script carrega (fica no fim do body). */

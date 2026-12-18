@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261218-sem-mensagens-tags">
+    <link rel="stylesheet" href="css/style.css?v=20261218-acervo-planejar">
 </head>
 <body>
     <div id="app">
@@ -306,6 +306,28 @@
                 <div class="agenda-modal-acoes">
                     <button type="button" class="btn-secundario" onclick="fecharModal('modal-agenda-meses')">Cancelar</button>
                     <button type="button" class="btn-principal" onclick="salvarMesesAgendaModal()">Salvar</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-livro-planejar" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="livro-planejar-titulo">
+            <div class="modal-content livro-planejar-modal">
+                <button type="button" class="btn-fechar" onclick="fecharModal('modal-livro-planejar')" aria-label="Fechar">x</button>
+                <h2 id="livro-planejar-titulo">Adicionar ao planejamento</h2>
+                <p id="livro-planejar-receita" class="livro-planejar-receita"></p>
+                <p class="texto-ajuda">Escolha o ano e o mês em que a receita será feita.</p>
+                <div class="form-grupo">
+                    <label for="livro-planejar-ano">Ano</label>
+                    <select id="livro-planejar-ano" onchange="atualizarStatusPlanejamentoReceitaLivro()"></select>
+                </div>
+                <div class="form-grupo">
+                    <label for="livro-planejar-mes">Mês</label>
+                    <select id="livro-planejar-mes" onchange="atualizarStatusPlanejamentoReceitaLivro()"></select>
+                </div>
+                <p id="livro-planejar-status" class="texto-ajuda livro-planejar-status" aria-live="polite"></p>
+                <div class="livro-planejar-acoes">
+                    <button type="button" class="btn-secundario" onclick="fecharModal('modal-livro-planejar')">Cancelar</button>
+                    <button type="button" class="btn-principal" id="livro-planejar-confirmar" onclick="confirmarPlanejamentoReceitaLivro()">Adicionar</button>
                 </div>
             </div>
         </div>
@@ -779,12 +801,12 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261218-sem-mensagens-tags"></script>
-    <script src="js/gerenciador-listas.js?v=20261218-sem-mensagens-tags"></script>
-    <script src="js/supabase-config.js?v=20261218-sem-mensagens-tags"></script>
+    <script src="js/nucleo-cardapio.js?v=20261218-acervo-planejar"></script>
+    <script src="js/gerenciador-listas.js?v=20261218-acervo-planejar"></script>
+    <script src="js/supabase-config.js?v=20261218-acervo-planejar"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261218-sem-mensagens-tags"></script>
-    <script src="js/livro.js?v=20261218-sem-mensagens-tags"></script>
-    <script src="js/agenda-receitas.js?v=20261218-sem-mensagens-tags"></script>
+    <script src="js/app.js?v=20261218-acervo-planejar"></script>
+    <script src="js/livro.js?v=20261218-acervo-planejar"></script>
+    <script src="js/agenda-receitas.js?v=20261218-acervo-planejar"></script>
 </body>
 </html>
