@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261218-acervo-planejar">
+    <link rel="stylesheet" href="css/style.css?v=20261219-paineis-mensal">
 </head>
 <body>
     <div id="app">
@@ -163,6 +163,20 @@
                 </div>
             </div>
             <div id="container-semanas-mensais" class="container-semanas"></div>
+            <section id="painel-receitas-mes" class="painel-receitas-mes" aria-labelledby="painel-receitas-mes-titulo">
+                <header class="painel-receitas-mes-cabecalho">
+                    <h3 id="painel-receitas-mes-titulo">Receitas agendadas para o mês</h3>
+                    <span id="painel-receitas-mes-contagem" class="painel-receitas-mes-contagem" aria-live="polite"></span>
+                </header>
+                <div id="painel-receitas-mes-lista"></div>
+            </section>
+            <section id="painel-registros-mes" class="painel-receitas-mes painel-registros-mes" aria-labelledby="painel-registros-mes-titulo">
+                <header class="painel-receitas-mes-cabecalho">
+                    <h3 id="painel-registros-mes-titulo">Registros do mês</h3>
+                    <span id="painel-registros-mes-contagem" class="painel-receitas-mes-contagem" aria-live="polite"></span>
+                </header>
+                <div id="painel-registros-mes-lista"></div>
+            </section>
         </div>
 
         <div id="visao-diaria" class="visao">
@@ -801,12 +815,12 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261218-acervo-planejar"></script>
-    <script src="js/gerenciador-listas.js?v=20261218-acervo-planejar"></script>
-    <script src="js/supabase-config.js?v=20261218-acervo-planejar"></script>
+    <script src="js/nucleo-cardapio.js?v=20261219-paineis-mensal"></script>
+    <script src="js/gerenciador-listas.js?v=20261219-paineis-mensal"></script>
+    <script src="js/supabase-config.js?v=20261219-paineis-mensal"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261218-acervo-planejar"></script>
-    <script src="js/livro.js?v=20261218-acervo-planejar"></script>
-    <script src="js/agenda-receitas.js?v=20261218-acervo-planejar"></script>
+    <script src="js/app.js?v=20261219-paineis-mensal"></script>
+    <script src="js/livro.js?v=20261219-paineis-mensal"></script>
+    <script src="js/agenda-receitas.js?v=20261219-paineis-mensal"></script>
 </body>
 </html>

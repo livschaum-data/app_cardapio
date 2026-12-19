@@ -3309,6 +3309,97 @@ function renderizarMensal() {
 
     wrapper.appendChild(table);
     container.appendChild(wrapper);
+    renderizarPainelReceitasMes();
+    renderizarPainelRegistrosMes();
+}
+
+function renderizarPainelRegistrosMes() {
+    const painel = document.getElementById('painel-registros-mes');
+    if (!painel) return;
+
+    const titulo = document.getElementById('painel-registros-mes-titulo');
+    const contagem = document.getElementById('painel-registros-mes-contagem');
+    const lista = document.getElementById('painel-registros-mes-lista');
+    const ano = app.anoAtual;
+    const mes = app.mesAtual;
+    const periodo = new Date(ano, mes, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const periodoTexto = `${periodo.charAt(0).toUpperCase()}${periodo.slice(1)}`;
+
+    if (titulo) titulo.textContent = `Registros de ${periodoTexto}`;
+
+    const registros = obterRegistrosDoMes(ano, mes).sort((a, b) =>
+        String(a.data || '').localeCompare(String(b.data || '')) ||
+        String(a.criadoEm || '').localeCompare(String(b.criadoEm || ''))
+    );
+
+    if (contagem) {
+        contagem.textContent = `${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}`;
+    }
+    if (!lista) return;
+
+    if (!registros.length) {
+        lista.innerHTML = '<p class="painel-receitas-mes-vazio">Nenhum registro feito neste mês.</p>';
+        return;
+    }
+
+    lista.innerHTML = `<ul class="painel-registros-mes-lista">${registros.map(registro => `
+        <li class="painel-registro-mes">
+            <span class="painel-registro-mes-data" title="${escaparHtml(formatarDataRegistro(registro.data))}">${escaparHtml(formatarDataRegistro(registro.data, { day: '2-digit', month: '2-digit' }))}</span>
+            <span class="badge-tipo-registro ${classeTipoRegistro(registro.tipo)}">${escaparHtml(rotuloTipoRegistro(registro.tipo))}</span>
+            <span class="painel-registro-mes-conteudo">
+                <strong>${escaparHtml(registro.nome)}</strong>
+                ${registro.observacao ? `<small>${escaparHtml(registro.observacao)}</small>` : ''}
+            </span>
+        </li>`).join('')}</ul>`;
+}
+
+function renderizarPainelReceitasMes() {
+    const painel = document.getElementById('painel-receitas-mes');
+    if (!painel) return;
+
+    const titulo = document.getElementById('painel-receitas-mes-titulo');
+    const contagem = document.getElementById('painel-receitas-mes-contagem');
+    const lista = document.getElementById('painel-receitas-mes-lista');
+    const mes = app.mesAtual + 1;
+    const ano = app.anoAtual;
+    const periodo = new Date(ano, app.mesAtual, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+    if (titulo) {
+        titulo.textContent = `Receitas agendadas para ${periodo.charAt(0).toUpperCase()}${periodo.slice(1)}`;
+    }
+    if (!lista) return;
+
+    const agenda = window.NucleoCardapio.listarAgendaPorMes(app.agendaReceitas, app.receitas, ano);
+    const doMes = agenda.meses[mes] || [];
+    const todos = agenda.todos || [];
+    const porId = new Map();
+    doMes.concat(todos).forEach(receita => {
+        if (!porId.has(String(receita.id))) porId.set(String(receita.id), receita);
+    });
+    const receitas = Array.from(porId.values()).sort((a, b) =>
+        String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity: 'base' }) ||
+        String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR')
+    );
+    const idsTodos = new Set(todos.map(receita => String(receita.id)));
+
+    if (contagem) {
+        contagem.textContent = `${receitas.length} ${receitas.length === 1 ? 'receita' : 'receitas'}`;
+    }
+
+    if (!receitas.length) {
+        lista.innerHTML = '<p class="painel-receitas-mes-vazio">Nenhuma receita agendada para este mês.</p>';
+        return;
+    }
+
+    lista.innerHTML = `<div class="painel-receitas-mes-chips">${receitas.map(receita => {
+        const cor = gerarCorCategoria(receita.categoria || 'Receita', 'receita');
+        const corTexto = corTextoParaFundo(cor);
+        const tambemTodos = idsTodos.has(String(receita.id));
+        return `<span class="painel-receitas-mes-item">
+            <button type="button" class="painel-receitas-mes-chip" style="--chip-cor:${cor};--chip-texto:${corTexto};" onclick="abrirFichaLivro('${escaparAtributoJs(receita.id)}')" title="Abrir ficha de ${escaparHtml(receita.nome)}">${escaparHtml(receita.nome)}</button>
+            ${tambemTodos ? '<span class="painel-receitas-mes-selo">Todos os meses</span>' : ''}
+        </span>`;
+    }).join('')}</div>`;
 }
 function atualizarTituloMes() {
     document.getElementById('periodo-mensal').textContent =
