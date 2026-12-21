@@ -668,6 +668,13 @@
         return plano?.tipo === 'mensal' && !dia ? 'semana' : 'dia';
     }
 
+    function obterGrupoPlanoContagem(plano) {
+        // O planejamento mensal (tipos de uso) pertence sempre ao grupo Simplificado.
+        // Dados antigos podem ter ficado com grupo Adulto/Bebe antes dessa unificacao.
+        if (plano?.tipo === 'mensal') return 'simplificado';
+        return normalizarGrupoPlanejamento(plano?.grupo);
+    }
+
     function obterRotuloOrigemContagem(origem) {
         return origem === 'semana' ? 'Planejamento por semana' : 'Planejamento por dia';
     }
@@ -848,7 +855,7 @@
         planejamentos.forEach(plano => {
             if (planejamentoEhNotaDia(plano) || planejamentoEhNotaSemana(plano)) return;
 
-            const grupo = normalizarGrupoPlanejamento(plano?.grupo);
+            const grupo = obterGrupoPlanoContagem(plano);
             const origem = obterOrigemPlanoContagem(plano);
 
             if (filtroGrupo && grupo !== normalizarGrupoPlanejamento(filtroGrupo)) return;
@@ -1143,7 +1150,7 @@
         planejamentos.forEach(plano => {
             if (planejamentoEhNotaDia(plano) || planejamentoEhNotaSemana(plano)) return;
 
-            const grupo = normalizarGrupoPlanejamento(plano?.grupo);
+            const grupo = obterGrupoPlanoContagem(plano);
             const origem = obterOrigemPlanoContagem(plano);
             if (filtroGrupo && grupo !== normalizarGrupoPlanejamento(filtroGrupo)) return;
             if (filtroOrigem && origem !== filtroOrigem) return;
@@ -1336,6 +1343,7 @@
         criarChaveContagem,
         normalizarPeriodoContagem,
         obterOrigemPlanoContagem,
+        obterGrupoPlanoContagem,
         obterRotuloOrigemContagem,
         obterRotuloTipoContagem,
         planoDentroPeriodoContagem,

@@ -490,6 +490,49 @@ test('listar ocorrencias mostra data, semana, grupo, refeicao e o caminho da con
     assert.deepEqual(direta, []);
 });
 
+test('planejamento mensal legado em outro grupo e atribuido ao Simplificado', () => {
+    const dados = dadosBase({
+        planejamentos: [
+            {
+                id: 'legado',
+                grupo: 'bebe',
+                itemTipo: 'alimento',
+                itemId: 'a1',
+                refeicao: 'Cortar',
+                tipo: 'mensal',
+                semana: 38,
+                dia: '',
+                data: '',
+            },
+        ],
+    });
+    const base = {
+        dataInicio: '2026-09-14',
+        dataFim: '2026-09-20',
+        modo: 'direta',
+        anoReferencia: 2026,
+    };
+
+    const bebe = contar(dados, { ...base, filtros: { grupo: 'bebe' } });
+    assert.equal(vezes(bebe, 'alimento', 'a1'), 0);
+
+    const simplificado = contar(dados, { ...base, filtros: { grupo: 'simplificado' } });
+    assert.equal(vezes(simplificado, 'alimento', 'a1'), 1);
+
+    const todos = contar(dados, base);
+    assert.equal(vezes(todos, 'alimento', 'a1'), 1);
+
+    const ocorrencias = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a1', {
+        ...base,
+        filtros: { grupo: 'simplificado' },
+    });
+    assert.equal(ocorrencias.length, 1);
+    assert.equal(ocorrencias[0].grupo, 'simplificado');
+    assert.equal(ocorrencias[0].grupoNome, 'Simplificado');
+    assert.equal(ocorrencias[0].refeicao, 'Cortar');
+    assert.equal(ocorrencias[0].semana, 38);
+});
+
 test('filtros de tipo de refeicao e tipo de uso separam planos por origem', () => {
     const dados = dadosBase({
         planejamentos: [

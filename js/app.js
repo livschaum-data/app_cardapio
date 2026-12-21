@@ -13,6 +13,7 @@ const {
     normalizarListaTextoConfiguravel,
     normalizarPeriodoContagem,
     obterRotuloTipoContagem,
+    obterGrupoPlanoContagem,
     obterItensBaseContagem: obterItensBaseContagemNucleo,
     contarItensNoPeriodo: contarItensNoPeriodoNucleo,
     filtrarItensContagem: filtrarItensContagemNucleo,
@@ -1723,7 +1724,11 @@ function normalizarDadosAlimentos() {
         if (!plano.itemTipo) plano.itemTipo = 'receita';
         if (!plano.itemId && plano.receitaId) plano.itemId = plano.receitaId;
         if (planejamentoEhNotaDia(plano) || planejamentoEhNotaSemana(plano)) return;
-        plano.grupo = normalizarGrupoPlanejamento(plano.grupo);
+        const grupoAnterior = plano.grupo;
+        plano.grupo = obterGrupoPlanoContagem(plano);
+        if (plano.grupo !== grupoAnterior) {
+            plano.dataAtualizacao = new Date().toISOString();
+        }
     });
 
     normalizarNotasPlanejamentoDiarias();
