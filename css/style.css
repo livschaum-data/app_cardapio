@@ -1270,12 +1270,85 @@ body {
     opacity: 0.8;
 }
 
-.controles-contagem label {
+.contagem-subtitulo {
+    margin-top: 4px;
+    max-width: 680px;
+}
+
+.controles-contagem {
+    align-items: end;
+    display: grid;
+    gap: 10px 12px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.controles-contagem .col-atalhos {
+    grid-column: span 5;
+}
+
+.controles-contagem .col-inicio,
+.controles-contagem .col-fim,
+.controles-contagem .col-grupo,
+.controles-contagem .col-origem,
+.controles-contagem .col-categoria,
+.controles-contagem .col-agrupar,
+.controles-contagem .col-ordenar,
+.controles-contagem .col-buscar {
+    grid-column: span 2;
+}
+
+.controles-contagem .col-tipo {
+    grid-column: span 3;
+}
+
+.controles-contagem label,
+.controles-contagem .contagem-campo {
     color: var(--cor-texto);
     display: grid;
     font-size: 13px;
     font-weight: 600;
     gap: 4px;
+    min-width: 0;
+}
+
+.controles-contagem label input,
+.controles-contagem label select {
+    min-width: 0;
+    width: 100%;
+}
+
+.controles-contagem .segmentos-agrupamento-contagem {
+    background: #EFF1EE;
+    border-radius: 8px;
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 36px;
+    padding: 4px;
+}
+
+.controles-contagem .segmentos-agrupamento-contagem .segmento {
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--cor-texto-cinza);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 800;
+    min-height: 28px;
+    min-width: 0;
+    padding: 2px 6px;
+}
+
+.controles-contagem .segmentos-agrupamento-contagem .segmento:hover {
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--cor-texto);
+}
+
+.controles-contagem .segmentos-agrupamento-contagem .segmento.ativo {
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(48, 52, 50, 0.14);
+    color: var(--cor-secundaria);
 }
 
 .atalhos-contagem {
@@ -1285,7 +1358,8 @@ body {
 }
 
 .atalhos-contagem button {
-    min-width: 120px;
+    flex: 1 1 auto;
+    min-width: 108px;
 }
 
 .atalhos-contagem .btn-limpar-contagem {
@@ -1299,26 +1373,16 @@ body {
     color: var(--cor-texto);
 }
 
-.controles-contagem #contagem-busca {
-    min-width: 210px;
-}
-
 .controles-contagem input[aria-invalid="true"] {
     border-color: var(--cor-alerta);
     box-shadow: 0 0 0 1px var(--cor-alerta);
 }
 
-.sem-resultados-contagem {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    justify-content: center;
-}
-
-.lista-contagem {
+.paineis-contagem {
+    align-items: start;
     display: grid;
-    gap: 14px;
+    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .faixa-semana-calendario {
@@ -1412,84 +1476,313 @@ body {
     line-height: 1;
 }
 
-.secao-contagem {
-    background: rgba(255, 255, 255, 0.72);
-    border: 1px solid rgba(139, 69, 19, 0.14);
-    border-radius: var(--radius);
-    display: grid;
-    gap: 10px;
-    padding: 12px;
+.painel-contagem {
+    --painel-cor: var(--cor-destaque);
+    --painel-cor-suave: var(--cor-selecionado);
+    background: var(--cor-fundo-card);
+    border: 1px solid color-mix(in srgb, var(--cor-borda) 82%, white);
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(48, 52, 50, 0.07);
+    min-width: 0;
+    overflow: hidden;
 }
 
-.secao-contagem-total {
-    background: #fff;
-    border-color: rgba(139, 69, 19, 0.24);
+.painel-contagem::before {
+    background: var(--painel-cor);
+    content: '';
+    display: block;
+    height: 4px;
 }
 
-.secao-contagem-header {
+.painel-contagem-alimento {
+    --painel-cor: #2f6f5e;
+    --painel-cor-suave: #E8F1ED;
+}
+
+.painel-contagem-receita {
+    --painel-cor: var(--cor-primaria);
+    --painel-cor-suave: #FBEDE9;
+}
+
+.painel-contagem-refeicao {
+    --painel-cor: #7c4f94;
+    --painel-cor-suave: #F1EAF5;
+}
+
+.painel-contagem-cabecalho {
     align-items: center;
+    border-bottom: 1px solid #ECEFEB;
     display: flex;
-    gap: 10px;
-    justify-content: space-between;
+    gap: 11px;
+    padding: 14px 14px 12px;
 }
 
-.secao-contagem-header h3 {
-    color: var(--cor-primaria);
-    font-size: 16px;
+.painel-contagem-icone {
+    align-items: center;
+    background: var(--painel-cor-suave);
+    border-radius: 9px;
+    color: var(--painel-cor);
+    display: flex;
+    flex: 0 0 38px;
+    font-size: 17px;
+    font-weight: 800;
+    height: 38px;
+    justify-content: center;
+}
+
+.painel-contagem-titulo {
+    flex: 1;
+    min-width: 0;
+}
+
+.painel-contagem-titulo h3 {
+    color: var(--cor-texto);
+    font-size: 17px;
+    font-weight: 700;
     line-height: 1.2;
     margin: 0;
 }
 
-.secao-contagem-header span {
+.painel-contagem-titulo p {
     color: var(--cor-texto-cinza);
     font-size: 12px;
+    font-weight: 600;
+    margin: 2px 0 0;
+}
+
+.painel-contagem-total {
+    align-items: center;
+    background: var(--painel-cor-suave);
+    border-radius: 999px;
+    color: var(--painel-cor);
+    display: inline-flex;
+    font-size: 13px;
+    font-weight: 800;
+    justify-content: center;
+    padding: 4px 10px;
+    white-space: nowrap;
+}
+
+.painel-contagem-corpo {
+    display: grid;
+    gap: 12px;
+    padding: 12px 12px 14px;
+}
+
+.painel-contagem-vazio {
+    background: #F7F8F6;
+    border: 1px dashed var(--cor-borda);
+    border-radius: 8px;
+    color: var(--cor-texto-cinza);
+    font-size: 13px;
+    margin: 0;
+    padding: 18px 12px;
+    text-align: center;
+}
+
+.grupos-contagem {
+    display: grid;
+    gap: 12px;
+}
+
+.grupo-contagem {
+    background: #FDFDFC;
+    border: 1px solid #ECEFEB;
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+.grupo-contagem-cabecalho {
+    align-items: center;
+    background: color-mix(in srgb, var(--categoria-cor, var(--cor-texto-cinza)) 9%, white);
+    border: 0;
+    border-bottom: 1px solid #ECEFEB;
+    border-radius: 0;
+    color: var(--cor-texto);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    gap: 8px;
+    min-height: 36px;
+    padding: 8px 10px;
+    text-align: left;
+    width: 100%;
+}
+
+.grupo-contagem-cabecalho:hover {
+    filter: brightness(0.98);
+}
+
+.grupo-contagem.recolhido .grupo-contagem-cabecalho {
+    border-bottom: 0;
+}
+
+.grupo-contagem-marca {
+    background: var(--categoria-cor, var(--cor-texto-cinza));
+    border-radius: 4px;
+    flex: 0 0 8px;
+    height: 8px;
+    width: 8px;
+}
+
+.grupo-contagem-nome {
+    color: var(--categoria-cor, var(--cor-texto-cinza));
+    flex: 1;
+    font-size: 13px;
+    font-weight: 800;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.grupo-contagem-meta {
+    color: var(--cor-texto-cinza);
+    font-size: 11px;
     font-weight: 800;
     white-space: nowrap;
 }
 
-.lista-contagem-itens {
+.grupo-contagem-seta {
+    color: #8f9691;
+    flex: 0 0 auto;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.grupo-contagem-itens,
+.lista-contagem-plana {
     display: grid;
-    gap: 8px;
 }
 
 .linha-contagem {
     align-items: center;
-    background: white;
-    border-left: 4px solid var(--cor-destaque);
-    border-radius: var(--radius);
-    box-shadow: var(--sombra);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 64px;
-    gap: 12px;
-    padding: 12px 14px;
+    background: transparent;
+    border-bottom: 1px solid #F1F3F0;
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    padding: 8px 10px;
 }
 
-.linha-contagem-alimento {
-    border-left-color: #2f6f5e;
+.linha-contagem:last-child {
+    border-bottom: 0;
 }
 
-.linha-contagem-receita {
-    border-left-color: var(--cor-destaque);
+.linha-contagem-texto {
+    flex: 1;
+    min-width: 0;
 }
 
-.linha-contagem-refeicao {
-    border-left-color: #7c4f94;
+.linha-contagem-texto strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
-.linha-contagem span {
+.linha-contagem-metadados {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.linha-contagem-metadados span {
     margin-top: 0;
 }
 
 .numero-contagem {
     align-items: center;
-    background: rgba(139, 69, 19, 0.1);
-    border-radius: 6px;
-    color: var(--cor-primaria);
+    background: var(--painel-cor-suave, rgba(139, 69, 19, 0.1));
+    border-radius: 7px;
+    color: var(--painel-cor, var(--cor-primaria));
     display: flex;
-    font-size: 20px;
-    font-weight: 700;
-    height: 44px;
+    flex: 0 0 46px;
+    font-size: 13.5px;
+    font-weight: 800;
+    height: 30px;
     justify-content: center;
+}
+
+.lista-contagem-plana .linha-contagem {
+    padding: 9px 4px;
+}
+
+@media (max-width: 1199px) {
+    .paineis-contagem {
+        grid-template-columns: 1fr;
+    }
+
+    .controles-contagem {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .controles-contagem .col-atalhos {
+        grid-column: 1 / -1;
+    }
+
+    .controles-contagem .col-inicio,
+    .controles-contagem .col-fim {
+        grid-column: span 3;
+    }
+
+    .controles-contagem .col-tipo,
+    .controles-contagem .col-grupo,
+    .controles-contagem .col-origem,
+    .controles-contagem .col-categoria {
+        grid-column: span 3;
+    }
+
+    .controles-contagem .col-agrupar,
+    .controles-contagem .col-ordenar,
+    .controles-contagem .col-buscar {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 680px) {
+    .controles-contagem {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .controles-contagem .col-atalhos,
+    .controles-contagem .col-tipo,
+    .controles-contagem .col-origem,
+    .controles-contagem .col-buscar {
+        grid-column: 1 / -1;
+    }
+
+    .controles-contagem .col-inicio,
+    .controles-contagem .col-fim,
+    .controles-contagem .col-grupo,
+    .controles-contagem .col-categoria,
+    .controles-contagem .col-agrupar,
+    .controles-contagem .col-ordenar {
+        grid-column: span 1;
+    }
+
+    .painel-contagem-cabecalho {
+        padding: 12px 12px 10px;
+    }
+
+    .painel-contagem-corpo {
+        padding: 10px 10px 12px;
+    }
+}
+
+@media (max-width: 520px) {
+    .controles-contagem {
+        grid-template-columns: 1fr;
+    }
+
+    .controles-contagem > * {
+        grid-column: 1 / -1 !important;
+    }
 }
 
 .lista-ingredientes {

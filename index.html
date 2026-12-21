@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261221-contagem-melhorias">
+    <link rel="stylesheet" href="css/style.css?v=20261221-contagem-paineis">
 </head>
 <body>
     <div id="app">
@@ -392,36 +392,37 @@
                 <div>
                     <span>Relat&oacute;rios</span>
                     <h2>Contagem de Itens</h2>
+                    <p class="texto-ajuda contagem-subtitulo">Alimentos, receitas e refei&ccedil;&otilde;es em pain&eacute;is separados, com agrupamento por categoria.</p>
                 </div>
             </div>
             <div class="controles controles-contagem">
-                <div class="atalhos-contagem">
+                <div class="atalhos-contagem col-atalhos">
                     <button type="button" onclick="usarSemanaAtualContagem()">Semana atual</button>
                     <button type="button" onclick="usarMesAtualContagem()">M&ecirc;s atual</button>
                     <button type="button" class="btn-limpar-contagem" onclick="limparFiltrosContagem()">Limpar filtros</button>
                 </div>
-                <label>
+                <label class="col-inicio">
                     In&iacute;cio
                     <input type="date" id="contagem-inicio" onchange="renderizarContagemAlimentos()">
                 </label>
-                <label>
+                <label class="col-fim">
                     Fim
                     <input type="date" id="contagem-fim" onchange="renderizarContagemAlimentos()">
                 </label>
-                <label>
+                <label class="col-tipo">
                     Tipo de contagem
                     <select id="contagem-modo" onchange="renderizarContagemAlimentos()">
                         <option value="direta">Direta no planejamento</option>
                         <option value="indireta">Indireta com receitas e refei&ccedil;&otilde;es</option>
                     </select>
                 </label>
-                <label>
+                <label class="col-grupo">
                     Grupo
                     <select id="contagem-filtro-grupo" onchange="renderizarContagemAlimentos()">
                         <option value="">Todos os grupos</option>
                     </select>
                 </label>
-                <label>
+                <label class="col-origem">
                     Origem do planejamento
                     <select id="contagem-filtro-origem" onchange="renderizarContagemAlimentos()">
                         <option value="">Por dia e por semana</option>
@@ -429,36 +430,34 @@
                         <option value="semana">Por semana (vis&atilde;o mensal)</option>
                     </select>
                 </label>
-                <label>
-                    Tipo de item
-                    <select id="contagem-filtro-tipo" onchange="renderizarContagemAlimentos()">
-                        <option value="">Todos os tipos</option>
-                        <option value="alimento">Alimentos</option>
-                        <option value="receita">Receitas</option>
-                        <option value="refeicao">Refei&ccedil;&otilde;es</option>
-                    </select>
-                </label>
-                <label>
+                <label class="col-categoria">
                     Categoria
                     <select id="contagem-filtro-categoria" onchange="renderizarContagemAlimentos()">
                         <option value="">Todas as categorias</option>
                     </select>
                 </label>
-                <label>
-                    Buscar
-                    <input type="search" id="contagem-busca" placeholder="Nome, categoria ou tag" oninput="renderizarContagemAlimentos()">
-                </label>
-                <label>
+                <div class="contagem-campo col-agrupar">
+                    Agrupar por
+                    <div class="segmentos-selecao segmentos-agrupamento-contagem" role="group" aria-label="Agrupar itens da contagem por">
+                        <button type="button" class="segmento ativo" data-agrupamento-contagem="categoria" aria-pressed="true" onclick="selecionarAgrupamentoContagem('categoria')">Categoria</button>
+                        <button type="button" class="segmento" data-agrupamento-contagem="lista" aria-pressed="false" onclick="selecionarAgrupamentoContagem('lista')">Lista</button>
+                    </div>
+                </div>
+                <label class="col-ordenar">
                     Ordenar
-                    <select id="contagem-ordenacao" onchange="renderizarContagemAlimentos()">
+                    <select id="contagem-ordenacao" onchange="alterarOrdenacaoContagem(this.value)">
                         <option value="vezes">Mais usados</option>
                         <option value="menos">Menos usados</option>
                         <option value="nome">Nome (A-Z)</option>
                         <option value="categoria">Categoria</option>
                     </select>
                 </label>
+                <label class="col-buscar">
+                    Buscar
+                    <input type="search" id="contagem-busca" placeholder="Nome, categoria ou tag" oninput="renderizarContagemAlimentos()">
+                </label>
             </div>
-            <div id="lista-contagem-alimentos" class="lista-contagem" aria-live="polite"></div>
+            <div id="lista-contagem-alimentos" class="paineis-contagem" aria-live="polite"></div>
         </div>
 
         <div id="visao-registros" class="visao" style="display:none;">
@@ -829,12 +828,12 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261221-contagem-melhorias"></script>
-    <script src="js/gerenciador-listas.js?v=20261221-contagem-melhorias"></script>
-    <script src="js/supabase-config.js?v=20261221-contagem-melhorias"></script>
+    <script src="js/nucleo-cardapio.js?v=20261221-contagem-paineis"></script>
+    <script src="js/gerenciador-listas.js?v=20261221-contagem-paineis"></script>
+    <script src="js/supabase-config.js?v=20261221-contagem-paineis"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261221-contagem-melhorias"></script>
-    <script src="js/livro.js?v=20261221-contagem-melhorias"></script>
-    <script src="js/agenda-receitas.js?v=20261221-contagem-melhorias"></script>
+    <script src="js/app.js?v=20261221-contagem-paineis"></script>
+    <script src="js/livro.js?v=20261221-contagem-paineis"></script>
+    <script src="js/agenda-receitas.js?v=20261221-contagem-paineis"></script>
 </body>
 </html>

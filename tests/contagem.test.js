@@ -372,3 +372,56 @@ test('ordenacao da contagem suporta mais usados, menos usados, nome e categoria'
     assert.deepEqual(nucleo.ordenarItensContagem(itens, 'nome').map(item => item.itemId), ['a1', 'r1', 'a2', 'r2']);
     assert.deepEqual(nucleo.ordenarItensContagem(itens, 'categoria').map(item => item.itemId), ['r1', 'a1', 'a2', 'r2']);
 });
+
+test('separa os itens da contagem em alimentos, receitas e refeicoes', () => {
+    const itens = [
+        { itemTipo: 'receita', itemId: 'r1', vezes: 2 },
+        { itemTipo: 'alimento', itemId: 'a1', vezes: 1 },
+        { itemTipo: 'refeicao', itemId: 'm1', vezes: 3 },
+        { itemTipo: 'outro', itemId: 'x1', vezes: 1 },
+        null,
+    ];
+
+    const porTipo = nucleo.separarItensContagemPorTipo(itens);
+    assert.deepEqual(porTipo.alimento.map(item => item.itemId), ['a1']);
+    assert.deepEqual(porTipo.receita.map(item => item.itemId), ['r1']);
+    assert.deepEqual(porTipo.refeicao.map(item => item.itemId), ['m1']);
+    assert.deepEqual(nucleo.separarItensContagemPorTipo(), { alimento: [], receita: [], refeicao: [] });
+});
+
+test('agrupa por categoria respeitando a ordem configurada e deixa sem categoria por ultimo', () => {
+    const itens = [
+        { itemTipo: 'alimento', itemId: 'a1', nome: 'Arroz', categoria: 'Carboidrato', vezes: 2 },
+        { itemTipo: 'alimento', itemId: 'a2', nome: 'Ovo', categoria: 'Proteína', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a3', nome: 'Banana', categoria: 'Fruta', vezes: 3 },
+        { itemTipo: 'alimento', itemId: 'a4', nome: 'Sem categoria', categoria: '   ', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a5', nome: 'Zinco', categoria: 'Zinco', vezes: 4 },
+        { itemTipo: 'alimento', itemId: 'a6', nome: 'Especial', categoria: 'Especial', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a7', nome: 'Arroz integral', categoria: 'Carboidrato', vezes: 5 },
+    ];
+
+    const grupos = nucleo.agruparItensContagemPorCategoria(itens, ['Fruta', 'Carboidrato', 'Proteína']);
+    assert.deepEqual(
+        grupos.map(grupo => grupo.categoria),
+        ['Fruta', 'Carboidrato', 'Proteína', 'Especial', 'Zinco', '']
+    );
+
+    const carboidrato = grupos.find(grupo => grupo.categoria === 'Carboidrato');
+    assert.deepEqual(carboidrato.itens.map(item => item.itemId), ['a1', 'a7']);
+    assert.equal(carboidrato.totalItens, 2);
+    assert.equal(carboidrato.totalOcorrencias, 7);
+
+    const semCategoria = grupos[grupos.length - 1];
+    assert.equal(semCategoria.totalItens, 1);
+    assert.equal(semCategoria.totalOcorrencias, 1);
+    assert.deepEqual(nucleo.agruparItensContagemPorCategoria([], ['Fruta']), []);
+});
+
+test('resume os totais de um painel ignorando itens sem ocorrencias', () => {
+    assert.deepEqual(
+        nucleo.resumirPainelContagem([{ vezes: 2 }, { vezes: 0 }, { vezes: 3 }]),
+        { totalItens: 2, totalOcorrencias: 5 }
+    );
+    assert.deepEqual(nucleo.resumirPainelContagem([]), { totalItens: 0, totalOcorrencias: 0 });
+    assert.deepEqual(nucleo.resumirPainelContagem(), { totalItens: 0, totalOcorrencias: 0 });
+});

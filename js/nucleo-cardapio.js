@@ -966,6 +966,59 @@
         return lista.sort((a, b) => (b?.vezes || 0) - (a?.vezes || 0) || porPeso(a, b) || porNome(a, b));
     }
 
+    function separarItensContagemPorTipo(itens) {
+        const resultado = { alimento: [], receita: [], refeicao: [] };
+
+        (Array.isArray(itens) ? itens : []).forEach(item => {
+            if (!item || !Object.prototype.hasOwnProperty.call(resultado, item.itemTipo)) return;
+            resultado[item.itemTipo].push(item);
+        });
+
+        return resultado;
+    }
+
+    function agruparItensContagemPorCategoria(itens, ordemCategorias = []) {
+        const lista = Array.isArray(itens) ? itens.filter(Boolean) : [];
+        const ordem = new Map();
+        (Array.isArray(ordemCategorias) ? ordemCategorias : []).forEach(categoria => {
+            const nome = String(categoria || '').trim();
+            if (nome && !ordem.has(nome)) ordem.set(nome, ordem.size);
+        });
+
+        const mapa = new Map();
+        lista.forEach(item => {
+            const categoria = String(item.categoria || '').trim();
+            if (!mapa.has(categoria)) mapa.set(categoria, []);
+            mapa.get(categoria).push(item);
+        });
+
+        return Array.from(mapa.entries())
+            .map(([categoria, itensCategoria]) => ({
+                categoria,
+                itens: itensCategoria,
+                totalItens: itensCategoria.length,
+                totalOcorrencias: itensCategoria.reduce((total, item) => total + (Number(item.vezes) || 0), 0),
+            }))
+            .sort((a, b) => {
+                if (!a.categoria !== !b.categoria) return a.categoria ? -1 : 1;
+                if (!a.categoria && !b.categoria) return 0;
+                const ordemA = ordem.has(a.categoria) ? ordem.get(a.categoria) : Number.MAX_SAFE_INTEGER;
+                const ordemB = ordem.has(b.categoria) ? ordem.get(b.categoria) : Number.MAX_SAFE_INTEGER;
+                if (ordemA !== ordemB) return ordemA - ordemB;
+                return a.categoria.localeCompare(b.categoria, 'pt-BR', { sensitivity: 'base' });
+            });
+    }
+
+    function resumirPainelContagem(itens) {
+        const lista = (Array.isArray(itens) ? itens : [])
+            .filter(item => item && (Number(item.vezes) || 0) > 0);
+
+        return {
+            totalItens: lista.length,
+            totalOcorrencias: lista.reduce((total, item) => total + (Number(item.vezes) || 0), 0),
+        };
+    }
+
     /* ---------- Armazenamento local ---------- */
 
     const CHAVES_ARMAZENAMENTO = {
@@ -1096,6 +1149,9 @@
         contarItensNoPeriodo,
         filtrarItensContagem,
         ordenarItensContagem,
+        separarItensContagemPorTipo,
+        agruparItensContagemPorCategoria,
+        resumirPainelContagem,
         aplicarExclusoesRelacionadas,
         mesclarDadosCardapio,
         lerJSONArmazenado,
