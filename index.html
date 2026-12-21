@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261221-menu-lateral">
+    <link rel="stylesheet" href="css/style.css?v=20261221-filtros-cadastros">
 </head>
 <body>
     <div id="app">
@@ -240,10 +240,17 @@
                 </div>
                 <button onclick="abrirModalReceita()" class="btn-principal">Nova Receita</button>
             </div>
-            <div class="controles">
-                <input type="text" id="busca-receitas" placeholder="Buscar receita..." onkeyup="filtrarReceitas()">
-                <select id="filtro-categoria" onchange="filtrarReceitas()">
+            <div class="controles controles-alimentos">
+                <input type="text" id="busca-receitas" placeholder="Buscar receita..." onkeyup="filtrarReceitas()" aria-label="Buscar receita">
+                <select id="filtro-categoria" onchange="filtrarReceitas()" aria-label="Filtrar receitas por categoria">
                     <option value="">Todas as categorias</option>
+                </select>
+                <select id="filtro-tag-receita" onchange="filtrarReceitas()" aria-label="Filtrar receitas por tag">
+                    <option value="">Todas as tags</option>
+                </select>
+                <select id="ordenar-receitas" onchange="renderizarReceitas()" aria-label="Ordenar receitas">
+                    <option value="nome">Ordenar por nome</option>
+                    <option value="categoria">Ordenar por categoria</option>
                 </select>
             </div>
             <div id="lista-receitas" class="lista-receitas"></div>
@@ -384,10 +391,17 @@
                 </div>
                 <button onclick="abrirModalRefeicao()" class="btn-principal">Nova Refei&ccedil;&atilde;o</button>
             </div>
-            <div class="controles">
-                <input type="text" id="busca-refeicoes" placeholder="Buscar refeicao..." onkeyup="filtrarRefeicoes()">
-                <select id="filtro-categoria-refeicao" onchange="filtrarRefeicoes()">
+            <div class="controles controles-alimentos">
+                <input type="text" id="busca-refeicoes" placeholder="Buscar refeicao..." onkeyup="filtrarRefeicoes()" aria-label="Buscar refei&ccedil;&atilde;o">
+                <select id="filtro-categoria-refeicao" onchange="filtrarRefeicoes()" aria-label="Filtrar refei&ccedil;&otilde;es por categoria">
                     <option value="">Todas as categorias</option>
+                </select>
+                <select id="filtro-tag-refeicao" onchange="filtrarRefeicoes()" aria-label="Filtrar refei&ccedil;&otilde;es por tag">
+                    <option value="">Todas as tags</option>
+                </select>
+                <select id="ordenar-refeicoes" onchange="renderizarRefeicoes()" aria-label="Ordenar refei&ccedil;&otilde;es">
+                    <option value="nome">Ordenar por nome</option>
+                    <option value="categoria">Ordenar por categoria</option>
                 </select>
             </div>
             <div id="lista-refeicoes" class="lista-receitas"></div>
@@ -859,13 +873,14 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261221-menu-lateral"></script>
-    <script src="js/gerenciador-listas.js?v=20261221-menu-lateral"></script>
-    <script src="js/supabase-config.js?v=20261221-menu-lateral"></script>
+    <script src="js/nucleo-cardapio.js?v=20261221-filtros-cadastros"></script>
+    <script src="js/gerenciador-listas.js?v=20261221-filtros-cadastros"></script>
+    <script src="js/supabase-config.js?v=20261221-filtros-cadastros"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261221-menu-lateral"></script>
-    <script src="js/livro.js?v=20261221-menu-lateral"></script>
-    <script src="js/agenda-receitas.js?v=20261221-menu-lateral"></script>
+    <script src="js/app.js?v=20261221-filtros-cadastros"></script>
+    <script src="js/livro.js?v=20261221-filtros-cadastros"></script>
+    <script src="js/agenda-receitas.js?v=20261221-filtros-cadastros"></script>
 </body>
 </html>
+
 

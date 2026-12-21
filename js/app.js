@@ -4370,6 +4370,7 @@ function salvarReceita(e) {
 function renderizarReceitas() {
     const container = document.getElementById('lista-receitas');
     if (!container) return;
+    atualizarSelectFiltroTags('filtro-tag-receita');
     container.innerHTML = '';
 
     if (app.receitas.length === 0) {
@@ -4377,10 +4378,11 @@ function renderizarReceitas() {
         return;
     }
 
-    app.receitas.forEach(receita => {
+    ordenarListaPorNomeOuCategoria(app.receitas, document.getElementById('ordenar-receitas')?.value, app.categorias).forEach(receita => {
         const linha = document.createElement('div');
         linha.className = 'cadastro-linha cadastro-linha-receita';
         linha.dataset.categoria = receita.categoria || '';
+        linha.dataset.tags = JSON.stringify(obterTagsReceita(receita));
         linha.innerHTML = `
             <div class="cadastro-linha-titulo"><h3>${escaparHtml(receita.nome)}</h3>${renderizarBadgeCategoria(receita.categoria, 'receita') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
             <div class="cadastro-linha-tipos">${renderizarBadgesTipos(receita)}</div>
@@ -4441,16 +4443,75 @@ function deletarReceita(id) {
     }
 }
 
+function lerTagsDataset(card) {
+    try {
+        const tags = JSON.parse(card?.dataset?.tags || '[]');
+        return Array.isArray(tags) ? tags : [];
+    } catch (error) {
+        return [];
+    }
+}
+
+function atualizarSelectFiltroTags(selectId) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+
+    const valorAtual = select.value;
+    normalizarTags();
+    select.innerHTML = '<option value="">Todas as tags</option><option value="__vazio__">Sem tags</option>' +
+        app.tags.map(tag => `<option value="${escaparHtml(tag)}">${escaparHtml(tag)}</option>`).join('');
+    select.value = valorAtual === '__vazio__' || app.tags.includes(valorAtual) ? valorAtual : '';
+}
+
+function ordenarListaPorNomeOuCategoria(itens, opcaoOrdenacao, categoriasConfiguradas) {
+    const lista = (Array.isArray(itens) ? itens : []).slice();
+    const compararNome = (a, b) =>
+        String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { numeric: true, sensitivity: 'base' }) ||
+        String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
+
+    if (opcaoOrdenacao !== 'categoria') return lista.sort(compararNome);
+
+    // Ordenacao por categoria segue a ordem configurada nas configuracoes.
+    const ordemCategorias = new Map();
+    (Array.isArray(categoriasConfiguradas) ? categoriasConfiguradas : [])
+        .map(categoria => String(categoria || '').trim())
+        .filter(Boolean)
+        .forEach((categoria, indice) => {
+            if (!ordemCategorias.has(categoria)) ordemCategorias.set(categoria, indice);
+        });
+    const desconhecidas = [...new Set(lista
+        .map(item => String(item.categoria || '').trim())
+        .filter(categoria => categoria && !ordemCategorias.has(categoria)))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+    const baseDesconhecidas = ordemCategorias.size;
+    desconhecidas.forEach((categoria, indice) => ordemCategorias.set(categoria, baseDesconhecidas + indice));
+
+    return lista.sort((a, b) => {
+        const categoriaA = String(a.categoria || '').trim();
+        const categoriaB = String(b.categoria || '').trim();
+        if (!categoriaA !== !categoriaB) return categoriaA ? -1 : 1;
+        if (categoriaA && categoriaB) {
+            const ordemA = ordemCategorias.get(categoriaA) ?? Number.MAX_SAFE_INTEGER;
+            const ordemB = ordemCategorias.get(categoriaB) ?? Number.MAX_SAFE_INTEGER;
+            if (ordemA !== ordemB) return ordemA - ordemB;
+        }
+        return compararNome(a, b);
+    });
+}
+
 function filtrarReceitas() {
     const busca = document.getElementById('busca-receitas');
     if (!busca) return;
 
     const termo = busca.value.toLowerCase();
     const categoria = document.getElementById('filtro-categoria')?.value || '';
+    const tag = document.getElementById('filtro-tag-receita')?.value || '';
     document.querySelectorAll('#lista-receitas .cadastro-linha-receita').forEach(card => {
         const passaBusca = card.textContent.toLowerCase().includes(termo);
         const passaCategoria = !categoria || card.dataset.categoria === categoria;
-        card.style.display = passaBusca && passaCategoria ? '' : 'none';
+        const tagsItem = lerTagsDataset(card);
+        const passaTag = !tag || (tag === '__vazio__' ? tagsItem.length === 0 : tagsItem.includes(tag));
+        card.style.display = passaBusca && passaCategoria && passaTag ? '' : 'none';
     });
 }
 
@@ -4783,6 +4844,7 @@ function renderizarRefeicoes() {
     const container = document.getElementById('lista-refeicoes');
     if (!container) return;
 
+    atualizarSelectFiltroTags('filtro-tag-refeicao');
     container.innerHTML = '';
 
     if (app.refeicoes.length === 0) {
@@ -4790,11 +4852,12 @@ function renderizarRefeicoes() {
         return;
     }
 
-    app.refeicoes.forEach(refeicao => {
+    ordenarListaPorNomeOuCategoria(app.refeicoes, document.getElementById('ordenar-refeicoes')?.value, app.categoriasRefeicoes).forEach(refeicao => {
         const itens = Array.isArray(refeicao.itens) ? refeicao.itens.map(formatarItemRefeicao).filter(Boolean) : [];
         const linha = document.createElement('div');
         linha.className = 'cadastro-linha cadastro-linha-refeicao card-refeicao';
         linha.dataset.categoria = refeicao.categoria || '';
+        linha.dataset.tags = JSON.stringify(obterTagsReceita(refeicao));
         linha.innerHTML = `
             <div class="cadastro-linha-titulo"><h3>${escaparHtml(refeicao.nome)}</h3>${renderizarBadgeCategoria(refeicao.categoria, 'refeicao') || '<span class="cadastro-propriedade-vazia">Sem categoria</span>'}</div>
             <div class="cadastro-linha-tipos">${renderizarBadgesTipos(refeicao)}</div>
@@ -4813,10 +4876,13 @@ function filtrarRefeicoes() {
 
     const termo = busca.value.toLowerCase();
     const categoria = document.getElementById('filtro-categoria-refeicao')?.value || '';
+    const tag = document.getElementById('filtro-tag-refeicao')?.value || '';
     document.querySelectorAll('#lista-refeicoes .card-refeicao').forEach(card => {
         const passaBusca = card.textContent.toLowerCase().includes(termo);
         const passaCategoria = !categoria || card.dataset.categoria === categoria;
-        card.style.display = passaBusca && passaCategoria ? '' : 'none';
+        const tagsItem = lerTagsDataset(card);
+        const passaTag = !tag || (tag === '__vazio__' ? tagsItem.length === 0 : tagsItem.includes(tag));
+        card.style.display = passaBusca && passaCategoria && passaTag ? '' : 'none';
     });
 }
 
@@ -5060,51 +5126,12 @@ function salvarAlimento(evento) {
 }
 
 function atualizarFiltroTagAlimento() {
-    const select = document.getElementById('filtro-tag-alimento');
-    if (!select) return;
-
-    const valorAtual = select.value;
-    normalizarTags();
-    select.innerHTML = '<option value="">Todas as tags</option><option value="__vazio__">Sem tags</option>' +
-        app.tags.map(tag => `<option value="${escaparHtml(tag)}">${escaparHtml(tag)}</option>`).join('');
-    select.value = valorAtual === '__vazio__' || app.tags.includes(valorAtual) ? valorAtual : '';
+    atualizarSelectFiltroTags('filtro-tag-alimento');
 }
 
 function ordenarListaAlimentos(alimentos) {
     const porCategoria = document.getElementById('ordenar-alimentos')?.value === 'categoria';
-    const lista = alimentos.slice();
-    const compararNome = (a, b) =>
-        String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { numeric: true, sensitivity: 'base' }) ||
-        String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
-
-    if (!porCategoria) return lista.sort(compararNome);
-
-    // Ordenacao por categoria segue a ordem configurada em app.categoriasAlimentos.
-    const ordemCategorias = new Map();
-    (Array.isArray(app.categoriasAlimentos) ? app.categoriasAlimentos : [])
-        .map(categoria => String(categoria || '').trim())
-        .filter(Boolean)
-        .forEach((categoria, indice) => {
-            if (!ordemCategorias.has(categoria)) ordemCategorias.set(categoria, indice);
-        });
-    const desconhecidas = [...new Set(lista
-        .map(alimento => String(alimento.categoria || '').trim())
-        .filter(categoria => categoria && !ordemCategorias.has(categoria)))]
-        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
-    const baseDesconhecidas = ordemCategorias.size;
-    desconhecidas.forEach((categoria, indice) => ordemCategorias.set(categoria, baseDesconhecidas + indice));
-
-    return lista.sort((a, b) => {
-        const categoriaA = String(a.categoria || '').trim();
-        const categoriaB = String(b.categoria || '').trim();
-        if (!categoriaA !== !categoriaB) return categoriaA ? -1 : 1;
-        if (categoriaA && categoriaB) {
-            const ordemA = ordemCategorias.get(categoriaA) ?? Number.MAX_SAFE_INTEGER;
-            const ordemB = ordemCategorias.get(categoriaB) ?? Number.MAX_SAFE_INTEGER;
-            if (ordemA !== ordemB) return ordemA - ordemB;
-        }
-        return compararNome(a, b);
-    });
+    return ordenarListaPorNomeOuCategoria(alimentos, porCategoria ? 'categoria' : 'nome', app.categoriasAlimentos);
 }
 
 function renderizarAlimentos() {
@@ -5147,12 +5174,7 @@ function filtrarAlimentos() {
     document.querySelectorAll('#lista-alimentos .card-alimento').forEach(card => {
         const passaBusca = card.textContent.toLowerCase().includes(termo);
         const passaCategoria = !categoria || card.dataset.categoria === categoria;
-        let tagsAlimento = [];
-        try {
-            tagsAlimento = JSON.parse(card.dataset.tags || '[]');
-        } catch (error) {
-            tagsAlimento = [];
-        }
+        const tagsAlimento = lerTagsDataset(card);
         const passaTag = !tag || (tag === '__vazio__' ? tagsAlimento.length === 0 : tagsAlimento.includes(tag));
         card.style.display = passaBusca && passaCategoria && passaTag ? '' : 'none';
     });
