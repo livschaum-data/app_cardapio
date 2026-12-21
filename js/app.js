@@ -20,6 +20,7 @@ const {
     separarItensContagemPorTipo: separarItensContagemPorTipoNucleo,
     agruparItensContagemPorCategoria: agruparItensContagemPorCategoriaNucleo,
     resumirPainelContagem: resumirPainelContagemNucleo,
+    listarOcorrenciasItemContagem: listarOcorrenciasItemContagemNucleo,
     formatarDataChave,
     criarDataLocal,
     obterIndiceSemanaSegunda,
@@ -85,8 +86,11 @@ const app = {
     contagemUi: {
         agrupamento: 'categoria',
         ordenacao: 'vezes',
+        grupo: '',
         categoriasRecolhidas: new Set(),
         preferenciasCarregadas: false,
+        filtrosAbertosMobile: false,
+        consultaAtual: null,
     },
 
     // Tipos de refeicao customizaveis
@@ -5222,36 +5226,103 @@ function obterItensBaseContagem() {
     });
 }
 
-function atualizarFiltrosContagem(itensBase = obterItensBaseContagem()) {
-    const filtroCategoria = document.getElementById('contagem-filtro-categoria');
-    const filtroGrupo = document.getElementById('contagem-filtro-grupo');
+function criarValorFiltroCategoriaContagem(tipo, categoria) {
+    return `${tipo}|${categoria === '__sem_categoria' ? '__sem_categoria' : encodeURIComponent(categoria)}`;
+}
 
-    if (filtroGrupo && filtroGrupo.dataset.inicializado !== 'true') {
-        const valorAtualGrupo = filtroGrupo.value;
-        filtroGrupo.innerHTML = '<option value="">Todos os grupos</option>' +
-            app.planejamentosGrupos
-                .map(grupo => `<option value="${escaparHtml(grupo.id)}">${escaparHtml(grupo.nome)}</option>`)
-                .join('');
-        filtroGrupo.value = app.planejamentosGrupos.some(grupo => grupo.id === valorAtualGrupo) ? valorAtualGrupo : '';
-        filtroGrupo.dataset.inicializado = 'true';
+function decodificarFiltroCategoriaContagem(valor) {
+    const texto = String(valor || '');
+    const separador = texto.indexOf('|');
+    if (separador <= 0) return { tipo: '', categoria: texto };
+
+    const tipo = texto.slice(0, separador);
+    if (!PAINEIS_CONTAGEM.some(config => config.tipo === tipo)) {
+        return { tipo: '', categoria: texto };
     }
 
+    const bruto = texto.slice(separador + 1);
+    if (bruto === '__sem_categoria') return { tipo, categoria: '__sem_categoria' };
+    try {
+        return { tipo, categoria: decodeURIComponent(bruto) };
+    } catch {
+        return { tipo: '', categoria: texto };
+    }
+}
+
+function atualizarFiltrosTiposContagem() {
+    const obterUsados = mensal => (Array.isArray(app.planejamentos) ? app.planejamentos : [])
+        .filter(plano => plano &&
+            !planejamentoEhNotaDia(plano) &&
+            !planejamentoEhNotaSemana(plano) &&
+            (plano.tipo === 'mensal') === mensal)
+        .map(plano => String(plano.refeicao || '').trim())
+        .filter(Boolean);
+
+    const configs = [
+        {
+            id: 'contagem-filtro-tipo-refeicao',
+            placeholder: 'Todos os tipos de refeição',
+            valores: [...(app.tiposRefeicao || []), ...obterUsados(false)],
+        },
+        {
+            id: 'contagem-filtro-tipo-uso',
+            placeholder: 'Todos os tipos de uso',
+            valores: [...(app.tiposUso || []), ...obterUsados(true)],
+        },
+    ];
+
+    configs.forEach(({ id, placeholder, valores }) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+
+        const valorAtual = select.value;
+        const opcoes = normalizarListaTextoConfiguravel(valores);
+        const html = `<option value="">${escaparHtml(placeholder)}</option>` +
+            opcoes.map(opcao => `<option value="${escaparHtml(opcao)}">${escaparHtml(opcao)}</option>`).join('');
+
+        if (select._htmlOpcoes !== html) {
+            select.innerHTML = html;
+            select._htmlOpcoes = html;
+        }
+
+        select.value = opcoes.includes(valorAtual) ? valorAtual : '';
+    });
+}
+
+function atualizarFiltrosContagem(itensBase = obterItensBaseContagem()) {
+    atualizarFiltrosTiposContagem();
+    const filtroCategoria = document.getElementById('contagem-filtro-categoria');
     if (!filtroCategoria) return;
 
     const valorAtual = filtroCategoria.value;
-    const categorias = Array.from(new Set(
-        itensBase
-            .map(item => String(item.categoria || '').trim())
-            .filter(Boolean)
-    )).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const temSemCategoria = itensBase.some(item => !String(item.categoria || '').trim());
+    const grupos = PAINEIS_CONTAGEM.map(config => {
+        const itensTipo = itensBase.filter(item => item.itemTipo === config.tipo);
+        const categorias = Array.from(new Set(
+            itensTipo
+                .map(item => String(item.categoria || '').trim())
+                .filter(Boolean)
+        )).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        const temSemCategoria = itensTipo.some(item => !String(item.categoria || '').trim());
+        if (!categorias.length && !temSemCategoria) return '';
 
-    filtroCategoria.innerHTML = '<option value="">Todas as categorias</option>' +
-        (temSemCategoria ? '<option value="__sem_categoria">Sem categoria</option>' : '') +
-        categorias.map(categoria => `<option value="${escaparHtml(categoria)}">${escaparHtml(categoria)}</option>`).join('');
-    filtroCategoria.value = categorias.includes(valorAtual) || (valorAtual === '__sem_categoria' && temSemCategoria)
-        ? valorAtual
-        : '';
+        const opcoes = categorias.map(categoria =>
+            `<option value="${escaparHtml(criarValorFiltroCategoriaContagem(config.tipo, categoria))}">${escaparHtml(categoria)}</option>`
+        );
+        if (temSemCategoria) {
+            opcoes.push(`<option value="${escaparHtml(criarValorFiltroCategoriaContagem(config.tipo, '__sem_categoria'))}">Sem categoria</option>`);
+        }
+
+        return `<optgroup label="${escaparHtml(config.titulo)}">${opcoes.join('')}</optgroup>`;
+    }).join('');
+
+    const html = '<option value="">Todas as categorias</option>' + grupos;
+    if (filtroCategoria._htmlOpcoes !== html) {
+        filtroCategoria.innerHTML = html;
+        filtroCategoria._htmlOpcoes = html;
+    }
+
+    const existeAtual = Array.from(filtroCategoria.options).some(option => option.value === valorAtual);
+    filtroCategoria.value = existeAtual ? valorAtual : '';
 }
 
 function contarItensNoPeriodo(dataInicio, dataFim, modo = 'direta', filtros = {}) {
@@ -5277,23 +5348,68 @@ const PAINEIS_CONTAGEM = [
         titulo: 'Alimentos',
         letra: 'A',
         colecaoCategorias: 'categoriasAlimentos',
-        vazio: 'Nenhum alimento encontrado com o período e filtros atuais.',
+        vazioPeriodo: 'Nenhum alimento planejado no período selecionado.',
+        vazioFiltros: 'Nenhum alimento encontrado com os filtros atuais.',
     },
     {
         tipo: 'receita',
         titulo: 'Receitas',
         letra: 'R',
         colecaoCategorias: 'categorias',
-        vazio: 'Nenhuma receita encontrada com o período e filtros atuais.',
+        vazioPeriodo: 'Nenhuma receita planejada no período selecionado.',
+        vazioFiltros: 'Nenhuma receita encontrada com os filtros atuais.',
     },
     {
         tipo: 'refeicao',
         titulo: 'Refeições',
         letra: 'M',
         colecaoCategorias: 'categoriasRefeicoes',
-        vazio: 'Nenhuma refeição encontrada com o período e filtros atuais.',
+        vazioPeriodo: 'Nenhuma refeição planejada no período selecionado.',
+        vazioFiltros: 'Nenhuma refeição encontrada com os filtros atuais.',
     },
 ];
+let contagemRenderTimer = null;
+
+function obterGrupoSelecionadoContagem() {
+    const ids = app.planejamentosGrupos.map(grupo => String(grupo.id));
+    const atual = String(app.contagemUi.grupo || '');
+    if (ids.includes(atual)) return atual;
+
+    const ativo = normalizarGrupoPlanejamento(app.planejamentoAtivo);
+    app.contagemUi.grupo = ids.includes(ativo) ? ativo : (ids[0] || 'adulto');
+    return app.contagemUi.grupo;
+}
+
+function selecionarGrupoContagem(grupo) {
+    const valor = String(grupo || '');
+    if (!app.planejamentosGrupos.some(item => String(item.id) === valor)) return;
+    if (obterGrupoSelecionadoContagem() === valor) return;
+
+    app.contagemUi.grupo = valor;
+    salvarPreferenciasContagem();
+    renderizarContagemAlimentos();
+}
+
+function atualizarBotoesGrupoContagem() {
+    const container = document.getElementById('contagem-filtro-grupo');
+    if (!container) return;
+
+    const grupos = app.planejamentosGrupos;
+    const assinatura = grupos.map(grupo => `${grupo.id}:${grupo.nome}`).join('|');
+    if (container.dataset.grupos !== assinatura) {
+        container.innerHTML = grupos.map(grupo =>
+            `<button type="button" class="segmento" data-grupo-contagem="${escaparHtml(String(grupo.id))}" aria-pressed="false" onclick="selecionarGrupoContagem(this.dataset.grupoContagem)">${escaparHtml(grupo.nome)}</button>`
+        ).join('');
+        container.dataset.grupos = assinatura;
+    }
+
+    const grupoAtual = obterGrupoSelecionadoContagem();
+    Array.from(container.querySelectorAll('[data-grupo-contagem]')).forEach(botao => {
+        const ativo = botao.dataset.grupoContagem === grupoAtual;
+        botao.classList.toggle('ativo', ativo);
+        botao.setAttribute('aria-pressed', String(ativo));
+    });
+}
 
 function carregarPreferenciasContagem() {
     if (app.contagemUi.preferenciasCarregadas) return;
@@ -5307,6 +5423,15 @@ function carregarPreferenciasContagem() {
         if (['vezes', 'menos', 'nome', 'categoria'].includes(salvas?.ordenacao)) {
             app.contagemUi.ordenacao = salvas.ordenacao;
         }
+        const idsGrupos = app.planejamentosGrupos.map(grupo => String(grupo.id));
+        if (typeof salvas?.grupo === 'string' && idsGrupos.includes(salvas.grupo)) {
+            app.contagemUi.grupo = salvas.grupo;
+        }
+        if (Array.isArray(salvas?.gruposRecolhidos)) {
+            app.contagemUi.categoriasRecolhidas = new Set(
+                salvas.gruposRecolhidos.filter(chave => typeof chave === 'string')
+            );
+        }
     } catch (error) {
         console.error('Preferencias da contagem invalidas. Usando os valores padrao.', error);
     }
@@ -5317,13 +5442,32 @@ function salvarPreferenciasContagem() {
         localStorage.setItem(CONTAGEM_PREFERENCIAS_CHAVE, JSON.stringify({
             agrupamento: app.contagemUi.agrupamento,
             ordenacao: app.contagemUi.ordenacao,
+            grupo: obterGrupoSelecionadoContagem(),
+            gruposRecolhidos: Array.from(app.contagemUi.categoriasRecolhidas),
         }));
     } catch (error) {
         console.error('Nao foi possivel salvar as preferencias da contagem.', error);
     }
 }
 
+function sincronizarToggleFiltrosContagem() {
+    const aberto = Boolean(app.contagemUi.filtrosAbertosMobile);
+    const botao = document.getElementById('btn-filtros-contagem');
+    if (botao) {
+        botao.setAttribute('aria-expanded', String(aberto));
+        botao.classList.toggle('aberto', aberto);
+    }
+    const controles = document.getElementById('filtros-contagem');
+    if (controles) controles.classList.toggle('filtros-abertos', aberto);
+}
+
+function alternarFiltrosContagemMobile() {
+    app.contagemUi.filtrosAbertosMobile = !app.contagemUi.filtrosAbertosMobile;
+    sincronizarToggleFiltrosContagem();
+}
+
 function sincronizarControlesContagem() {
+    atualizarBotoesGrupoContagem();
     document.querySelectorAll('[data-agrupamento-contagem]').forEach(botao => {
         const ativo = botao.dataset.agrupamentoContagem === app.contagemUi.agrupamento;
         botao.classList.toggle('ativo', ativo);
@@ -5334,6 +5478,8 @@ function sincronizarControlesContagem() {
     if (ordenacao && ordenacao.value !== app.contagemUi.ordenacao) {
         ordenacao.value = app.contagemUi.ordenacao;
     }
+
+    sincronizarToggleFiltrosContagem();
 }
 
 function selecionarAgrupamentoContagem(agrupamento) {
@@ -5355,50 +5501,120 @@ function alterarOrdenacaoContagem(valor) {
     renderizarContagemAlimentos();
 }
 
+function temFiltrosAtivosContagem(filtros = {}) {
+    return Boolean(
+        filtros.origem ||
+        filtros.tipoRefeicao ||
+        filtros.tipoUso ||
+        filtros.categoria ||
+        String(filtros.busca || '').trim()
+    );
+}
+
+function normalizarParaDestaqueContagem(valor) {
+    return String(valor ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+}
+
+function destacarTermoBuscaContagem(texto, termo) {
+    const original = String(texto ?? '');
+    const termoNormalizado = normalizarParaDestaqueContagem(termo).replace(/\s+/g, ' ').trim();
+    if (!termoNormalizado) return escaparHtml(original);
+
+    let normalizado = '';
+    const mapa = [];
+    for (let i = 0; i < original.length; i += 1) {
+        const parte = normalizarParaDestaqueContagem(original[i]);
+        for (let j = 0; j < parte.length; j += 1) {
+            normalizado += parte[j];
+            mapa.push(i);
+        }
+    }
+
+    let posicao = normalizado.indexOf(termoNormalizado);
+    if (posicao === -1) return escaparHtml(original);
+
+    const partes = [];
+    let cursor = 0;
+    while (posicao !== -1) {
+        const inicio = mapa[posicao];
+        const fim = mapa[posicao + termoNormalizado.length - 1] + 1;
+        if (inicio > cursor) partes.push(escaparHtml(original.slice(cursor, inicio)));
+        partes.push(`<mark class="marca-busca-contagem">${escaparHtml(original.slice(inicio, fim))}</mark>`);
+        cursor = fim;
+        posicao = normalizado.indexOf(termoNormalizado, posicao + termoNormalizado.length);
+    }
+    if (cursor < original.length) partes.push(escaparHtml(original.slice(cursor)));
+    return partes.join('');
+}
+
+function renderizarBadgeCategoriaContagem(categoria, tipo, busca = '') {
+    if (!categoria) return '';
+    const cor = gerarCorCategoria(categoria, tipo);
+    const texto = corTextoParaFundo(cor);
+    return `<span class="badge-categoria badge-categoria-colorida" style="--categoria-cor:${cor};--categoria-texto:${texto};">${destacarTermoBuscaContagem(categoria, busca)}</span>`;
+}
+
+function renderizarBadgeTagContagem(tag, busca = '') {
+    const cor = gerarCorTag(tag);
+    const texto = corTextoParaFundo(cor);
+    return `<span class="badge-tag badge-tag-colorida" style="--tag-cor:${cor};--tag-texto:${texto};">${destacarTermoBuscaContagem(tag, busca)}</span>`;
+}
+
 function renderizarLinhaContagem(item, opcoes = {}) {
+    const buscar = opcoes.busca || '';
     const mostrarCategoria = Boolean(opcoes.mostrarCategoria);
     const categoriaHtml = mostrarCategoria
         ? (item.categoria
-            ? renderizarBadgeCategoria(item.categoria, item.itemTipo)
+            ? renderizarBadgeCategoriaContagem(item.categoria, item.itemTipo, buscar)
             : '<span class="badge-neutra">Sem categoria</span>')
         : '';
     const tagsHtml = Array.isArray(item.tags) && item.tags.length
-        ? item.tags.map(tag => renderizarBadgeTag(tag)).join('')
+        ? item.tags.map(tag => renderizarBadgeTagContagem(tag, buscar)).join('')
         : '';
     const metadadosHtml = categoriaHtml || tagsHtml
-        ? `<div class="linha-contagem-metadados">${categoriaHtml}${tagsHtml}</div>`
+        ? `<span class="linha-contagem-metadados">${categoriaHtml}${tagsHtml}</span>`
         : '';
     const vezes = Number(item.vezes) || 0;
+    const idDetalhe = `detalhe-contagem-${item.itemTipo}-${String(item.itemId || '').replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+    const descricao = `${item.nome} — ${vezes} ${vezes === 1 ? 'vez' : 'vezes'}. Ver onde apareceu.`;
 
     return `
-        <div class="linha-contagem linha-contagem-${item.itemTipo}">
-            <div class="linha-contagem-texto">
-                <strong>${escaparHtml(item.nome)}</strong>
-                ${metadadosHtml}
-            </div>
-            <div class="numero-contagem" aria-label="${vezes} ${vezes === 1 ? 'vez' : 'vezes'}">${vezes}x</div>
+        <div class="item-contagem">
+            <button type="button" class="linha-contagem linha-contagem-${item.itemTipo}" data-item-tipo="${escaparHtml(item.itemTipo)}" data-item-id="${escaparHtml(item.itemId)}" aria-expanded="false" aria-controls="${escaparHtml(idDetalhe)}" aria-label="${escaparHtml(descricao)}" title="Ver onde apareceu" onclick="alternarDetalhesItemContagem(this)">
+                <span class="linha-contagem-texto">
+                    <strong>${destacarTermoBuscaContagem(item.nome, buscar)}</strong>
+                    ${metadadosHtml}
+                </span>
+                <span class="numero-contagem" aria-hidden="true">${vezes}x</span>
+                <span class="linha-contagem-seta" aria-hidden="true">▸</span>
+            </button>
+            <div class="detalhes-contagem-item" id="${escaparHtml(idDetalhe)}" hidden></div>
         </div>
     `;
 }
 
-function renderizarGrupoCategoriaContagem(grupo, config, indice) {
+function renderizarGrupoCategoriaContagem(grupo, config, indice, opcoes = {}) {
     const chave = `${config.tipo}:${grupo.categoria || '__sem_categoria'}`;
     const recolhido = app.contagemUi.categoriasRecolhidas.has(chave);
     const idItens = `grupo-contagem-${config.tipo}-${indice}`;
     const nome = grupo.categoria || 'Sem categoria';
     const cor = grupo.categoria ? gerarCorCategoria(grupo.categoria, config.tipo) : '';
     const meta = `${grupo.totalItens} ${grupo.totalItens === 1 ? 'item' : 'itens'} · ${grupo.totalOcorrencias}x`;
+    const busca = opcoes.busca || '';
 
     return `
         <section class="grupo-contagem${grupo.categoria ? '' : ' grupo-contagem-sem-categoria'}${recolhido ? ' recolhido' : ''}"${cor ? ` style="--categoria-cor:${cor};"` : ''}>
             <button type="button" class="grupo-contagem-cabecalho" data-grupo-contagem="${escaparHtml(chave)}" aria-expanded="${String(!recolhido)}" aria-controls="${idItens}" onclick="alternarGrupoCategoriaContagem(this)">
                 <span class="grupo-contagem-marca" aria-hidden="true"></span>
-                <span class="grupo-contagem-nome">${escaparHtml(nome)}</span>
+                <span class="grupo-contagem-nome">${destacarTermoBuscaContagem(nome, busca)}</span>
                 <span class="grupo-contagem-meta">${meta}</span>
                 <span class="grupo-contagem-seta" aria-hidden="true">${recolhido ? '▸' : '▾'}</span>
             </button>
             <div class="grupo-contagem-itens" id="${idItens}"${recolhido ? ' hidden' : ''}>
-                ${grupo.itens.map(item => renderizarLinhaContagem(item)).join('')}
+                ${grupo.itens.map(item => renderizarLinhaContagem(item, { busca })).join('')}
             </div>
         </section>
     `;
@@ -5411,6 +5627,7 @@ function alternarGrupoCategoriaContagem(botao) {
     const recolher = !app.contagemUi.categoriasRecolhidas.has(chave);
     if (recolher) app.contagemUi.categoriasRecolhidas.add(chave);
     else app.contagemUi.categoriasRecolhidas.delete(chave);
+    salvarPreferenciasContagem();
 
     botao.setAttribute('aria-expanded', String(!recolher));
     const seta = botao.querySelector('.grupo-contagem-seta');
@@ -5420,35 +5637,145 @@ function alternarGrupoCategoriaContagem(botao) {
     if (secao) secao.classList.toggle('recolhido', recolher);
     const itens = secao?.querySelector('.grupo-contagem-itens');
     if (itens) itens.hidden = recolher;
+    atualizarAcoesGruposContagem();
 }
 
-function renderizarPainelContagem(config, itens, agrupamento) {
+function recolherTodasCategoriasContagem(recolher) {
+    if (recolher) {
+        document.querySelectorAll('#lista-contagem-alimentos .grupo-contagem-cabecalho').forEach(botao => {
+            const chave = botao.dataset.grupoContagem;
+            if (chave) app.contagemUi.categoriasRecolhidas.add(chave);
+        });
+    } else {
+        app.contagemUi.categoriasRecolhidas.clear();
+    }
+    salvarPreferenciasContagem();
+    renderizarContagemAlimentos();
+}
+
+function renderizarDetalhesOcorrenciasContagem(ocorrencias) {
+    if (!Array.isArray(ocorrencias) || ocorrencias.length === 0) {
+        return '<p class="detalhes-contagem-vazio">Nenhuma ocorrência localizada para este item no período selecionado.</p>';
+    }
+
+    const total = ocorrencias.reduce((soma, ocorrencia) => soma + (Number(ocorrencia.repeticoes) || 0), 0);
+    const itens = ocorrencias.map(ocorrencia => {
+        let quando = 'Data não informada';
+        if (ocorrencia.data) {
+            quando = formatarDataRegistro(ocorrencia.data);
+        } else if (ocorrencia.dataInicioSemana && ocorrencia.dataFimSemana) {
+            const inicio = formatarDataRegistro(ocorrencia.dataInicioSemana, { day: '2-digit', month: '2-digit' });
+            const fim = formatarDataRegistro(ocorrencia.dataFimSemana);
+            quando = `${inicio} a ${fim}`;
+        }
+        const semana = ocorrencia.semana ? `Semana ${ocorrencia.semana}` : '';
+        const chips = [];
+        if (ocorrencia.grupoNome) chips.push(`<span class="ocorrencia-chip">${escaparHtml(ocorrencia.grupoNome)}</span>`);
+        if (ocorrencia.refeicao) chips.push(`<span class="ocorrencia-chip">${escaparHtml(ocorrencia.refeicao)}</span>`);
+        if (ocorrencia.repeticoes > 1) chips.push(`<span class="ocorrencia-repeticoes">${ocorrencia.repeticoes}x</span>`);
+        const via = Array.isArray(ocorrencia.via) && ocorrencia.via.length
+            ? `via ${ocorrencia.via.map(item => `${item.tipo === 'refeicao' ? 'Refeição' : 'Receita'} <strong>${escaparHtml(item.nome)}</strong>`).join(' › ')}`
+            : 'planejado diretamente';
+
+        return `
+            <li class="ocorrencia-contagem">
+                <div class="ocorrencia-quando">
+                    <span class="ocorrencia-data">${escaparHtml(quando)}</span>
+                    ${semana ? `<span class="ocorrencia-semana">· ${escaparHtml(semana)}</span>` : ''}
+                </div>
+                <div class="ocorrencia-onde">
+                    ${chips.join('')}
+                    <span class="ocorrencia-via">${via}</span>
+                </div>
+            </li>
+        `;
+    }).join('');
+
+    return `
+        <div class="detalhes-contagem-cabecalho">
+            <strong>Onde apareceu</strong>
+            <span>${total} ${total === 1 ? 'ocorrência' : 'ocorrências'} no período</span>
+        </div>
+        <ul class="lista-ocorrencias-contagem">${itens}</ul>
+    `;
+}
+
+function alternarDetalhesItemContagem(botao) {
+    const idDetalhe = botao?.getAttribute('aria-controls');
+    const detalhe = idDetalhe ? document.getElementById(idDetalhe) : null;
+    if (!detalhe) return;
+
+    const abrir = detalhe.hidden;
+    if (!abrir) {
+        detalhe.hidden = true;
+        botao.setAttribute('aria-expanded', 'false');
+        return;
+    }
+
+    const consulta = app.contagemUi.consultaAtual;
+    if (!consulta) return;
+
+    const ocorrencias = listarOcorrenciasItemContagemNucleo({
+        alimentos: app.alimentos,
+        receitas: app.receitas,
+        refeicoes: app.refeicoes,
+        planejamentos: app.planejamentos,
+        planejamentosGrupos: app.planejamentosGrupos,
+    }, botao.dataset.itemTipo || '', botao.dataset.itemId || '', {
+        dataInicio: consulta.dataInicio,
+        dataFim: consulta.dataFim,
+        modo: consulta.modo,
+        filtros: {
+            grupo: consulta.grupo,
+            origem: consulta.origem,
+            tipoRefeicao: consulta.tipoRefeicao,
+            tipoUso: consulta.tipoUso,
+        },
+        anoReferencia: app.anoAtual,
+    });
+
+    detalhe.innerHTML = renderizarDetalhesOcorrenciasContagem(ocorrencias);
+    detalhe.hidden = false;
+    botao.setAttribute('aria-expanded', 'true');
+}
+
+function renderizarPainelContagem(config, itens, opcoes = {}) {
+    const agrupamento = opcoes.agrupamento || 'categoria';
+    const busca = opcoes.busca || '';
     const resumo = resumirPainelContagemNucleo(itens);
     const idTitulo = `titulo-painel-contagem-${config.tipo}`;
+    const idPainel = `painel-contagem-${config.tipo}`;
     let corpo;
 
     if (itens.length === 0) {
-        corpo = `<p class="painel-contagem-vazio">${escaparHtml(config.vazio)}</p>`;
+        const temBaseTipo = Boolean(opcoes.temItensBasePorTipo?.[config.tipo]);
+        const mensagem = temBaseTipo ? config.vazioFiltros : config.vazioPeriodo;
+        const mostrarLimpar = temBaseTipo && opcoes.temFiltrosAtivos;
+        corpo = `
+            <div class="painel-contagem-vazio">
+                <p>${escaparHtml(mensagem)}</p>
+                ${mostrarLimpar ? '<button type="button" class="btn-secundario btn-limpar-vazio-contagem" onclick="limparFiltrosContagem()">Limpar filtros</button>' : ''}
+            </div>
+        `;
     } else if (agrupamento === 'categoria') {
         const ordemCategorias = Array.isArray(app[config.colecaoCategorias]) ? app[config.colecaoCategorias] : [];
         const grupos = agruparItensContagemPorCategoriaNucleo(itens, ordemCategorias);
-        corpo = `<div class="grupos-contagem">${grupos.map((grupo, indice) => renderizarGrupoCategoriaContagem(grupo, config, indice)).join('')}</div>`;
+        corpo = `<div class="grupos-contagem">${grupos.map((grupo, indice) => renderizarGrupoCategoriaContagem(grupo, config, indice, { busca })).join('')}</div>`;
     } else {
-        corpo = `<div class="lista-contagem-plana">${itens.map(item => renderizarLinhaContagem(item, { mostrarCategoria: true })).join('')}</div>`;
+        corpo = `<div class="lista-contagem-plana">${itens.map(item => renderizarLinhaContagem(item, { mostrarCategoria: true, busca })).join('')}</div>`;
     }
 
     const textoItens = `${resumo.totalItens} ${resumo.totalItens === 1 ? 'item distinto' : 'itens distintos'}`;
     const textoOcorrencias = `${resumo.totalOcorrencias} ${resumo.totalOcorrencias === 1 ? 'ocorrência' : 'ocorrências'}`;
 
     return `
-        <section class="painel-contagem painel-contagem-${config.tipo}" aria-labelledby="${idTitulo}">
+        <section class="painel-contagem painel-contagem-${config.tipo}" id="${idPainel}" aria-labelledby="${idTitulo}">
             <div class="painel-contagem-cabecalho">
                 <span class="painel-contagem-icone" aria-hidden="true">${config.letra}</span>
                 <div class="painel-contagem-titulo">
                     <h3 id="${idTitulo}">${escaparHtml(config.titulo)}</h3>
                     <p>${textoItens} · ${textoOcorrencias}</p>
                 </div>
-                <span class="painel-contagem-total" aria-label="${resumo.totalOcorrencias} ${resumo.totalOcorrencias === 1 ? 'vez' : 'vezes'}">${resumo.totalOcorrencias}x</span>
             </div>
             <div class="painel-contagem-corpo">${corpo}</div>
         </section>
@@ -5456,12 +5783,19 @@ function renderizarPainelContagem(config, itens, agrupamento) {
 }
 
 function obterFiltrosContagem() {
+    const categoriaInfo = decodificarFiltroCategoriaContagem(
+        document.getElementById('contagem-filtro-categoria')?.value || ''
+    );
+
     return {
-        grupo: document.getElementById('contagem-filtro-grupo')?.value || '',
+        grupo: obterGrupoSelecionadoContagem(),
         origem: document.getElementById('contagem-filtro-origem')?.value || '',
-        categoria: document.getElementById('contagem-filtro-categoria')?.value || '',
+        tipoRefeicao: document.getElementById('contagem-filtro-tipo-refeicao')?.value || '',
+        tipoUso: document.getElementById('contagem-filtro-tipo-uso')?.value || '',
+        categoria: categoriaInfo.categoria,
+        categoriaTipo: categoriaInfo.tipo,
         busca: document.getElementById('contagem-busca')?.value || '',
-        ordenacao: document.getElementById('contagem-ordenacao')?.value || 'vezes',
+        ordenacao: document.getElementById('contagem-ordenacao')?.value || app.contagemUi.ordenacao || 'vezes',
         agrupamento: app.contagemUi.agrupamento,
     };
 }
@@ -5476,18 +5810,163 @@ function definirEstadoPeriodoContagem(erro) {
     });
 }
 
-function limparFiltrosContagem() {
-    ['contagem-filtro-grupo', 'contagem-filtro-origem', 'contagem-filtro-categoria', 'contagem-busca']
-        .forEach(id => {
-            const campo = document.getElementById(id);
-            if (campo) campo.value = '';
+function atualizarBotaoLimparFiltrosContagem(temFiltrosAtivos) {
+    const botao = document.querySelector('.atalhos-contagem .btn-limpar-contagem');
+    if (!botao) return;
+    botao.disabled = !temFiltrosAtivos;
+}
+
+function renderizarChipsFiltrosContagem(filtros) {
+    const container = document.getElementById('chips-filtros-contagem');
+    if (!container) return;
+
+    const chips = [];
+    if (filtros.origem) {
+        const nomeOrigem = filtros.origem === 'semana' ? 'Por semana' : 'Por dia';
+        chips.push({ campo: 'origem', rotulo: `Origem: ${nomeOrigem}` });
+    }
+    if (filtros.tipoRefeicao) {
+        chips.push({ campo: 'tipoRefeicao', rotulo: `Tipo de refeição: ${filtros.tipoRefeicao}` });
+    }
+    if (filtros.tipoUso) {
+        chips.push({ campo: 'tipoUso', rotulo: `Tipo de uso: ${filtros.tipoUso}` });
+    }
+    if (filtros.categoria) {
+        const painelTipo = PAINEIS_CONTAGEM.find(config => config.tipo === filtros.categoriaTipo);
+        const nomeCategoria = filtros.categoria === '__sem_categoria' ? 'Sem categoria' : filtros.categoria;
+        chips.push({
+            campo: 'categoria',
+            rotulo: `Categoria: ${nomeCategoria}${painelTipo ? ` (${painelTipo.titulo})` : ''}`,
         });
+    }
+    if (filtros.busca.trim()) {
+        chips.push({ campo: 'busca', rotulo: `Busca: "${filtros.busca.trim()}"` });
+    }
+
+    if (!chips.length) {
+        container.hidden = true;
+        container.innerHTML = '';
+        return;
+    }
+
+    container.hidden = false;
+    container.innerHTML = `
+        <span class="chips-filtros-rotulo">Filtros ativos</span>
+        ${chips.map(chip => `
+            <button type="button" class="chip-filtro-contagem" onclick="removerFiltroContagem('${chip.campo}')" aria-label="Remover filtro: ${escaparHtml(chip.rotulo)}">
+                ${escaparHtml(chip.rotulo)} <span aria-hidden="true">×</span>
+            </button>
+        `).join('')}
+    `;
+}
+
+function removerFiltroContagem(campo) {
+    const ids = {
+        origem: 'contagem-filtro-origem',
+        tipoRefeicao: 'contagem-filtro-tipo-refeicao',
+        tipoUso: 'contagem-filtro-tipo-uso',
+        categoria: 'contagem-filtro-categoria',
+        busca: 'contagem-busca',
+    };
+    const id = ids[campo];
+    if (!id) return;
+    const elemento = document.getElementById(id);
+    if (elemento) elemento.value = '';
     renderizarContagemAlimentos();
+}
+
+function limparFiltrosContagem() {
+    [
+        'contagem-filtro-origem',
+        'contagem-filtro-tipo-refeicao',
+        'contagem-filtro-tipo-uso',
+        'contagem-filtro-categoria',
+        'contagem-busca',
+    ].forEach(id => {
+        const campo = document.getElementById(id);
+        if (campo) campo.value = '';
+    });
+    renderizarContagemAlimentos();
+}
+
+function atualizarResumoFiltrosContagem(periodo, filtros) {
+    const alvo = document.getElementById('contagem-resumo-filtros');
+    if (!alvo) return;
+
+    if (!periodo.valido) {
+        alvo.textContent = 'Período inválido';
+        return;
+    }
+
+    const formatarData = dataStr => dataStr ? dataStr.split('-').reverse().join('/') : '';
+    const grupo = app.planejamentosGrupos.find(item => String(item.id) === obterGrupoSelecionadoContagem());
+    const partes = [`${formatarData(periodo.inicio)} a ${formatarData(periodo.fim)}`];
+    if (grupo?.nome) partes.push(grupo.nome);
+    const ativos = [
+        filtros.origem,
+        filtros.tipoRefeicao,
+        filtros.tipoUso,
+        filtros.categoria,
+        filtros.busca.trim(),
+    ].filter(Boolean).length;
+    if (ativos) partes.push(`${ativos} ${ativos === 1 ? 'filtro ativo' : 'filtros ativos'}`);
+    alvo.textContent = partes.join(' · ');
+}
+
+function atualizarAtalhosPaineisContagem(filtradosPorTipo = {}) {
+    PAINEIS_CONTAGEM.forEach(config => {
+        const alvo = document.getElementById(`contagem-atalho-${config.tipo}`);
+        if (!alvo) return;
+        const resumo = resumirPainelContagemNucleo(filtradosPorTipo[config.tipo] || []);
+        alvo.textContent = String(resumo.totalItens);
+    });
+}
+
+function irParaPainelContagem(tipo) {
+    const painel = document.getElementById(`painel-contagem-${tipo}`);
+    if (!painel) return;
+    painel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function atualizarAcoesGruposContagem() {
+    const acoes = document.getElementById('acoes-grupos-contagem');
+    if (!acoes) return;
+
+    const container = document.getElementById('lista-contagem-alimentos');
+    const emModoLista = container?.classList.contains('modo-lista-contagem');
+    const cabecalhos = emModoLista
+        ? []
+        : Array.from(document.querySelectorAll('#lista-contagem-alimentos .grupo-contagem-cabecalho'));
+    const mostrar = cabecalhos.length > 0;
+    acoes.hidden = !mostrar;
+    if (!mostrar) return;
+
+    const chaves = cabecalhos.map(botao => botao.dataset.grupoContagem).filter(Boolean);
+    const recolhidas = chaves.filter(chave => app.contagemUi.categoriasRecolhidas.has(chave)).length;
+    const btnRecolher = acoes.querySelector('.btn-recolher-categorias');
+    const btnExpandir = acoes.querySelector('.btn-expandir-categorias');
+    if (btnRecolher) btnRecolher.disabled = recolhidas === chaves.length;
+    if (btnExpandir) btnExpandir.disabled = recolhidas === 0;
+}
+
+function agendarRenderizacaoContagem() {
+    const visao = document.getElementById('visao-contagem');
+    if (!visao || visao.style.display === 'none') return;
+    if (contagemRenderTimer) clearTimeout(contagemRenderTimer);
+    contagemRenderTimer = setTimeout(() => {
+        contagemRenderTimer = null;
+        renderizarContagemAlimentos();
+    }, 160);
 }
 
 function renderizarContagemAlimentos() {
     const container = document.getElementById('lista-contagem-alimentos');
-    if (!container) return;
+    const visao = document.getElementById('visao-contagem');
+    if (!container || !visao || visao.style.display === 'none') return;
+    if (contagemRenderTimer) {
+        clearTimeout(contagemRenderTimer);
+        contagemRenderTimer = null;
+    }
 
     carregarPreferenciasContagem();
     configurarPeriodoContagemPadrao();
@@ -5499,36 +5978,77 @@ function renderizarContagemAlimentos() {
     const filtros = obterFiltrosContagem();
     const periodo = normalizarPeriodoContagem(inicio, fim);
     definirEstadoPeriodoContagem(periodo.erro);
+    const temFiltrosAtivos = temFiltrosAtivosContagem(filtros);
+
+    atualizarBotaoLimparFiltrosContagem(temFiltrosAtivos);
+    renderizarChipsFiltrosContagem(filtros);
+    atualizarResumoFiltrosContagem(periodo, filtros);
 
     if (!periodo.valido) {
+        app.contagemUi.consultaAtual = null;
         const mensagem = periodo.erro === 'invertido'
             ? 'A data de início deve ser anterior ou igual à data de fim.'
             : 'Informe uma data de início e uma data de fim válidas.';
         container.innerHTML = `<div class="sem-resultados" role="status">${mensagem}</div>`;
+        const acoes = document.getElementById('acoes-grupos-contagem');
+        if (acoes) acoes.hidden = true;
+        const atalhos = document.getElementById('atalhos-paineis-contagem');
+        if (atalhos) atalhos.hidden = true;
         return;
     }
+
+    app.contagemUi.consultaAtual = {
+        dataInicio: periodo.inicio,
+        dataFim: periodo.fim,
+        modo,
+        grupo: filtros.grupo,
+        origem: filtros.origem,
+        tipoRefeicao: filtros.tipoRefeicao,
+        tipoUso: filtros.tipoUso,
+    };
 
     const resultado = contarItensNoPeriodo(periodo.inicio, periodo.fim, modo, {
         grupo: filtros.grupo,
         origem: filtros.origem,
+        tipoRefeicao: filtros.tipoRefeicao,
+        tipoUso: filtros.tipoUso,
+    });
+    const resultadoBase = contarItensNoPeriodo(periodo.inicio, periodo.fim, modo, {
+        grupo: filtros.grupo,
     });
     const itensPorTipo = separarItensContagemPorTipoNucleo(resultado.total);
-    const aplicarFiltros = itens => ordenarItensContagemNucleo(
-        filtrarItensContagemNucleo(itens, {
-            categoria: filtros.categoria,
-            busca: filtros.busca,
-        }),
-        filtros.ordenacao
-    );
+    const basePorTipo = separarItensContagemPorTipoNucleo(resultadoBase.total);
+    const temItensBasePorTipo = {};
+    const filtradosPorTipo = {};
+
+    PAINEIS_CONTAGEM.forEach(config => {
+        temItensBasePorTipo[config.tipo] = (basePorTipo[config.tipo] || []).some(item => item.vezes > 0);
+        const ordemCategorias = Array.isArray(app[config.colecaoCategorias]) ? app[config.colecaoCategorias] : [];
+        filtradosPorTipo[config.tipo] = ordenarItensContagemNucleo(
+            filtrarItensContagemNucleo(itensPorTipo[config.tipo] || [], {
+                categoria: filtros.categoria,
+                categoriaTipo: filtros.categoriaTipo,
+                busca: filtros.busca,
+            }),
+            filtros.ordenacao,
+            ordemCategorias
+        );
+    });
 
     container.classList.toggle('modo-lista-contagem', filtros.agrupamento === 'lista');
     container.innerHTML = PAINEIS_CONTAGEM
-        .map(config => renderizarPainelContagem(
-            config,
-            aplicarFiltros(itensPorTipo[config.tipo] || []),
-            filtros.agrupamento
-        ))
+        .map(config => renderizarPainelContagem(config, filtradosPorTipo[config.tipo], {
+            agrupamento: filtros.agrupamento,
+            busca: filtros.busca,
+            temFiltrosAtivos,
+            temItensBasePorTipo,
+        }))
         .join('');
+
+    const atalhos = document.getElementById('atalhos-paineis-contagem');
+    if (atalhos) atalhos.hidden = false;
+    atualizarAtalhosPaineisContagem(filtradosPorTipo);
+    atualizarAcoesGruposContagem();
 }
 
 /* ==================== TAGS ====================
@@ -6712,6 +7232,13 @@ Object.assign(window, {
     selecionarAgrupamentoContagem,
     alterarOrdenacaoContagem,
     alternarGrupoCategoriaContagem,
+    selecionarGrupoContagem,
+    recolherTodasCategoriasContagem,
+    alternarDetalhesItemContagem,
+    removerFiltroContagem,
+    alternarFiltrosContagemMobile,
+    irParaPainelContagem,
+    agendarRenderizacaoContagem,
     selecionarFiltroItemModal,
     limparFiltrosModalSelecao,
     abrirCategoriasAlimentos,

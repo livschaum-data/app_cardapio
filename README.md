@@ -38,7 +38,7 @@ como PWA pelo navegador (manifesto em `manifest.webmanifest`).
 ### Consulta e acompanhamento
 - Livro de receitas com busca, filtros por categoria e tag, ordenação por nome ou categoria e ficha de consulta
 - Agenda de receitas dentro do livro: marca quais receitas serão feitas em cada mês de um ano, com cartão “Todos os meses”, visão por mês e visão por receita (independente do planejamento de refeições)
-- Contagem de itens por período (direta ou com receitas/refeições), em painéis por tipo (alimentos, receitas e refeições), com agrupamento por categoria, filtros, busca e ordenação
+- Contagem de itens por período (direta ou com receitas/refeições), em painéis por tipo (alimentos, receitas e refeições), com agrupamento por categoria, filtros por tipo de refeição e tipo de uso, busca, ordenação e resumo de onde cada item apareceu
 - Registros independentes do planejamento (refeição, receita ou comida especial)
 
 ### Nuvem (opcional)

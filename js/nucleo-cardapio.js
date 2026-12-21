@@ -756,9 +756,21 @@
             .trim();
     }
 
+    function planoPassaFiltrosTipoContagem(plano, tipoRefeicao, tipoUso) {
+        const filtroTipoRefeicao = String(tipoRefeicao || '').trim();
+        const filtroTipoUso = String(tipoUso || '').trim();
+        if (!filtroTipoRefeicao && !filtroTipoUso) return true;
+
+        const refeicao = String(plano?.refeicao || '').trim();
+        const ehMensal = plano?.tipo === 'mensal';
+        return ehMensal
+            ? Boolean(filtroTipoUso) && refeicao === filtroTipoUso
+            : Boolean(filtroTipoRefeicao) && refeicao === filtroTipoRefeicao;
+    }
+
     function contarItensNoPeriodo(dados = {}, opcoes = {}) {
         const periodo = normalizarPeriodoContagem(opcoes.dataInicio, opcoes.dataFim);
-        if (!periodo.valido) return { total: [], secoes: [] };
+        if (!periodo.valido) return { total: [] };
 
         const modo = opcoes.modo === 'indireta' ? 'indireta' : 'direta';
         const filtros = opcoes.filtros || {};
@@ -769,46 +781,25 @@
             : origemInformada === 'semanas'
                 ? 'semana'
                 : origemInformada;
+        const filtroTipoRefeicao = String(filtros.tipoRefeicao || '').trim();
+        const filtroTipoUso = String(filtros.tipoUso || '').trim();
 
         const alimentos = (Array.isArray(dados.alimentos) ? dados.alimentos : []).filter(Boolean);
         const receitas = (Array.isArray(dados.receitas) ? dados.receitas : []).filter(Boolean);
         const refeicoes = (Array.isArray(dados.refeicoes) ? dados.refeicoes : []).filter(Boolean);
         const planejamentos = (Array.isArray(dados.planejamentos) ? dados.planejamentos : []).filter(Boolean);
-        const grupos = (Array.isArray(dados.planejamentosGrupos) ? dados.planejamentosGrupos : []).filter(Boolean);
         const itensBase = obterItensBaseContagem({ alimentos, receitas, refeicoes });
         const itensBasePorChave = new Map(itensBase.map(item => [criarChaveContagem(item.itemTipo, item.itemId), item]));
         const receitasPorId = new Map(receitas.map(receita => [String(receita.id), receita]));
         const refeicoesPorId = new Map(refeicoes.map(refeicao => [String(refeicao.id), refeicao]));
         const alimentosPorNome = new Map(alimentos.map(alimento => [normalizarNomeAlimento(alimento.nome), alimento]));
-        const nomesGrupos = new Map(grupos.map(grupo => [String(grupo.id), grupo.nome]));
         const contagem = new Map();
-        const secoes = new Map();
 
-        const criarSecao = (grupo, origem) => {
-            const grupoId = normalizarGrupoPlanejamento(grupo);
-            const chave = `${grupoId}:${origem}`;
-
-            if (!secoes.has(chave)) {
-                secoes.set(chave, {
-                    chave,
-                    grupo: grupoId,
-                    grupoNome: nomesGrupos.get(grupoId) || 'Adulto',
-                    origem,
-                    origemNome: obterRotuloOrigemContagem(origem),
-                    contagem: new Map(),
-                });
-            }
-
-            return secoes.get(chave);
-        };
-
-        const somar = (itemTipo, itemId, secao = null) => {
+        const somar = (itemTipo, itemId) => {
             if (!itemTipo || itemId === undefined || itemId === null || String(itemId) === '') return;
             const chave = criarChaveContagem(itemTipo, String(itemId));
             if (!itensBasePorChave.has(chave)) return;
-
             contagem.set(chave, (contagem.get(chave) || 0) + 1);
-            if (secao) secao.contagem.set(chave, (secao.contagem.get(chave) || 0) + 1);
         };
 
         const somarAlimentosReceita = (receita, somarSub) => {
@@ -862,63 +853,44 @@
 
             if (filtroGrupo && grupo !== normalizarGrupoPlanejamento(filtroGrupo)) return;
             if (filtroOrigem && origem !== filtroOrigem) return;
+            if (!planoPassaFiltrosTipoContagem(plano, filtroTipoRefeicao, filtroTipoUso)) return;
             if (!planoDentroPeriodoContagem(plano, periodo.inicio, periodo.fim, opcoes.anoReferencia)) return;
 
             const tipoItem = obterTipoItemPlano(plano);
             const itemId = plano.itemId || plano.receitaId;
             if (!tipoItem || itemId === undefined || itemId === null || String(itemId) === '') return;
 
-            const secao = criarSecao(grupo, origem);
-            somar(tipoItem, itemId, secao);
+            somar(tipoItem, itemId);
             if (modo !== 'indireta') return;
 
             if (tipoItem === 'receita') {
-                somarAlimentosReceita(receitasPorId.get(String(itemId)), (subTipo, subId) => somar(subTipo, subId, secao));
+                somarAlimentosReceita(receitasPorId.get(String(itemId)), somar);
                 return;
             }
 
             if (tipoItem === 'refeicao') {
-                somarAlimentosRefeicao(refeicoesPorId.get(String(itemId)), (subTipo, subId) => somar(subTipo, subId, secao));
+                somarAlimentosRefeicao(refeicoesPorId.get(String(itemId)), somar);
             }
         });
 
-        const montarItens = mapa => itensBase.map(item => ({
-            ...item,
-            vezes: mapa.get(criarChaveContagem(item.itemTipo, item.itemId)) || 0,
-        }));
-
-        const secoesOrdenadas = Array.from(secoes.values())
-            .filter(secao => Array.from(secao.contagem.values()).some(vezes => vezes > 0))
-            .sort((a, b) => {
-                const indiceA = grupos.findIndex(grupo => String(grupo.id) === a.grupo);
-                const indiceB = grupos.findIndex(grupo => String(grupo.id) === b.grupo);
-                const ordemA = indiceA >= 0 ? indiceA : Number.MAX_SAFE_INTEGER;
-                const ordemB = indiceB >= 0 ? indiceB : Number.MAX_SAFE_INTEGER;
-                return ordemA - ordemB || a.origem.localeCompare(b.origem, 'pt-BR');
-            })
-            .map(secao => ({
-                chave: secao.chave,
-                grupo: secao.grupo,
-                grupoNome: secao.grupoNome,
-                origem: secao.origem,
-                origemNome: secao.origemNome,
-                itens: montarItens(secao.contagem),
-            }));
-
         return {
-            total: montarItens(contagem),
-            secoes: secoesOrdenadas,
+            total: itensBase.map(item => ({
+                ...item,
+                vezes: contagem.get(criarChaveContagem(item.itemTipo, item.itemId)) || 0,
+            })),
         };
     }
 
     function filtrarItensContagem(itens, filtros = {}) {
         const tipo = String(filtros.tipo || '').trim();
         const categoria = String(filtros.categoria || '').trim();
+        const categoriaTipo = String(filtros.categoriaTipo || '').trim();
         const termo = normalizarBuscaContagem(filtros.busca);
 
         return (Array.isArray(itens) ? itens : []).filter(item => {
             if (!item || !(item.vezes > 0)) return false;
             if (tipo && item.itemTipo !== tipo) return false;
+            if (categoriaTipo && item.itemTipo !== categoriaTipo) return false;
 
             const categoriaItem = String(item.categoria || '').trim();
             if (categoria === '__sem_categoria') {
@@ -940,7 +912,7 @@
         });
     }
 
-    function ordenarItensContagem(itens, ordem = 'vezes') {
+    function ordenarItensContagem(itens, ordem = 'vezes', ordemCategorias = []) {
         const lista = Array.isArray(itens) ? [...itens] : [];
         const porNome = (a, b) =>
             String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR', { sensitivity: 'base' }) ||
@@ -951,10 +923,20 @@
         if (ordem === 'nome') return lista.sort(porNome);
 
         if (ordem === 'categoria') {
+            const ordemMapa = new Map();
+            (Array.isArray(ordemCategorias) ? ordemCategorias : []).forEach((categoria, indice) => {
+                const nome = String(categoria || '').trim();
+                if (nome && !ordemMapa.has(nome)) ordemMapa.set(nome, indice);
+            });
+
             return lista.sort((a, b) => {
                 const categoriaA = String(a?.categoria || '').trim();
                 const categoriaB = String(b?.categoria || '').trim();
                 if (!categoriaA !== !categoriaB) return categoriaA ? -1 : 1;
+                if (!categoriaA && !categoriaB) return porNome(a, b);
+                const ordemA = ordemMapa.has(categoriaA) ? ordemMapa.get(categoriaA) : Number.MAX_SAFE_INTEGER;
+                const ordemB = ordemMapa.has(categoriaB) ? ordemMapa.get(categoriaB) : Number.MAX_SAFE_INTEGER;
+                if (ordemA !== ordemB) return ordemA - ordemB;
                 return categoriaA.localeCompare(categoriaB, 'pt-BR', { sensitivity: 'base' }) || porNome(a, b);
             });
         }
@@ -1017,6 +999,218 @@
             totalItens: lista.length,
             totalOcorrencias: lista.reduce((total, item) => total + (Number(item.vezes) || 0), 0),
         };
+    }
+
+    function calcularIntervaloSemanaContagem(dataStr) {
+        const data = criarDataLocal(dataStr);
+        const inicio = new Date(data);
+        inicio.setDate(data.getDate() - obterIndiceSemanaSegunda(data));
+        const fim = new Date(inicio);
+        fim.setDate(inicio.getDate() + 6);
+        return { inicio: formatarDataChave(inicio), fim: formatarDataChave(fim) };
+    }
+
+    function resolverDataOcorrenciaPlanoContagem(plano, periodo, anoReferencia) {
+        const semana = Number(plano?.semana);
+        const dia = String(plano?.dia || '').trim();
+
+        if (plano?.tipo === 'mensal') {
+            if (!semana || !dia) return '';
+            const anoInicio = criarDataLocal(periodo.inicio).getFullYear();
+            const anoFim = criarDataLocal(periodo.fim).getFullYear();
+            for (let ano = anoInicio - 1; ano <= anoFim + 1; ano++) {
+                const data = formatarDataChave(obterDataSemanaDia(semana, dia, ano));
+                if (data >= periodo.inicio && data <= periodo.fim) return data;
+            }
+            return '';
+        }
+
+        if (plano?.data) {
+            return plano.data >= periodo.inicio && plano.data <= periodo.fim ? plano.data : '';
+        }
+
+        if (!semana || !dia) return '';
+        const anoBase = Number.isInteger(Number(anoReferencia)) && Number(anoReferencia) > 0
+            ? Number(anoReferencia)
+            : criarDataLocal(periodo.inicio).getFullYear();
+        const data = formatarDataChave(obterDataSemanaDia(semana, dia, anoBase));
+        return data >= periodo.inicio && data <= periodo.fim ? data : '';
+    }
+
+    function obterIntervaloSemanaMensalContagem(plano, periodo) {
+        const semana = Number(plano?.semana);
+        if (!semana) return null;
+
+        const inicio = criarDataLocal(periodo.inicio);
+        const fim = criarDataLocal(periodo.fim);
+        const anoInicio = inicio.getFullYear();
+        const anoFim = fim.getFullYear();
+
+        for (let ano = anoInicio - 1; ano <= anoFim + 1; ano++) {
+            const inicioSemana = obterInicioSemana(semana, ano);
+            const fimSemana = new Date(inicioSemana);
+            fimSemana.setDate(inicioSemana.getDate() + 6);
+            if (inicioSemana <= fim && fimSemana >= inicio) {
+                return { inicio: formatarDataChave(inicioSemana), fim: formatarDataChave(fimSemana) };
+            }
+        }
+
+        return null;
+    }
+
+    function percorrerAlimentosReceitaOcorrencia(receita, idAlvo, alimentosPorNome, registrar) {
+        if (!receita || !Array.isArray(receita.ingredientes)) return;
+
+        receita.ingredientes.forEach(ingrediente => {
+            if (typeof ingrediente === 'string') {
+                const alimento = alimentosPorNome.get(normalizarNomeAlimento(ingrediente));
+                if (alimento && String(alimento.id) === idAlvo) registrar();
+                return;
+            }
+
+            if (!ingrediente || typeof ingrediente !== 'object') return;
+
+            if (ingrediente.alimentoId !== undefined && ingrediente.alimentoId !== null && String(ingrediente.alimentoId) !== '') {
+                if (String(ingrediente.alimentoId) === idAlvo) registrar();
+                return;
+            }
+
+            if (ingrediente.nome) {
+                const alimento = alimentosPorNome.get(normalizarNomeAlimento(ingrediente.nome));
+                if (alimento && String(alimento.id) === idAlvo) registrar();
+            }
+        });
+    }
+
+    function listarOcorrenciasItemContagem(dados = {}, itemTipo, itemId, opcoes = {}) {
+        const periodo = normalizarPeriodoContagem(opcoes.dataInicio, opcoes.dataFim);
+        const tipoAlvo = String(itemTipo || '').trim();
+        const idAlvo = String(itemId ?? '').trim();
+        if (!periodo.valido || !['alimento', 'receita', 'refeicao'].includes(tipoAlvo) || !idAlvo) return [];
+
+        const modo = opcoes.modo === 'indireta' ? 'indireta' : 'direta';
+        const filtros = opcoes.filtros || {};
+        const filtroGrupo = filtros.grupo ? normalizarGrupoPlanejamento(filtros.grupo) : '';
+        const origemInformada = String(filtros.origem || '').trim();
+        const filtroOrigem = origemInformada === 'dias'
+            ? 'dia'
+            : origemInformada === 'semanas'
+                ? 'semana'
+                : origemInformada;
+        const filtroTipoRefeicao = String(filtros.tipoRefeicao || '').trim();
+        const filtroTipoUso = String(filtros.tipoUso || '').trim();
+
+        const alimentos = (Array.isArray(dados.alimentos) ? dados.alimentos : []).filter(Boolean);
+        const receitas = (Array.isArray(dados.receitas) ? dados.receitas : []).filter(Boolean);
+        const refeicoes = (Array.isArray(dados.refeicoes) ? dados.refeicoes : []).filter(Boolean);
+        const planejamentos = (Array.isArray(dados.planejamentos) ? dados.planejamentos : []).filter(Boolean);
+        const grupos = (Array.isArray(dados.planejamentosGrupos) ? dados.planejamentosGrupos : []).filter(Boolean);
+        const itensBase = obterItensBaseContagem({ alimentos, receitas, refeicoes });
+        const chavesBase = new Set(itensBase.map(item => criarChaveContagem(item.itemTipo, item.itemId)));
+        if (!chavesBase.has(criarChaveContagem(tipoAlvo, idAlvo))) return [];
+
+        const receitasPorId = new Map(receitas.map(receita => [String(receita.id), receita]));
+        const refeicoesPorId = new Map(refeicoes.map(refeicao => [String(refeicao.id), refeicao]));
+        const alimentosPorNome = new Map(alimentos.map(alimento => [normalizarNomeAlimento(alimento.nome), alimento]));
+        const nomesGrupos = new Map(grupos.map(grupo => [String(grupo.id), grupo.nome]));
+        const ocorrencias = new Map();
+
+        const registrar = (plano, grupo, origem, data, semana, intervalo, via) => {
+            const chave = `${chavePlanejamento(plano)}|${via.map(item => `${item.tipo}:${item.id}`).join('>')}`;
+            const existente = ocorrencias.get(chave);
+            if (existente) {
+                existente.repeticoes += 1;
+                return;
+            }
+
+            ocorrencias.set(chave, {
+                planoId: String(plano?.id || ''),
+                data: data || '',
+                semana: semana || 0,
+                dia: String(plano?.dia || '').trim(),
+                dataInicioSemana: intervalo?.inicio || '',
+                dataFimSemana: intervalo?.fim || '',
+                grupo,
+                grupoNome: nomesGrupos.get(grupo) || 'Adulto',
+                refeicao: String(plano?.refeicao || ''),
+                origem,
+                origemNome: obterRotuloOrigemContagem(origem),
+                via: via.map(item => ({ ...item })),
+                repeticoes: 1,
+            });
+        };
+
+        planejamentos.forEach(plano => {
+            if (planejamentoEhNotaDia(plano) || planejamentoEhNotaSemana(plano)) return;
+
+            const grupo = normalizarGrupoPlanejamento(plano?.grupo);
+            const origem = obterOrigemPlanoContagem(plano);
+            if (filtroGrupo && grupo !== normalizarGrupoPlanejamento(filtroGrupo)) return;
+            if (filtroOrigem && origem !== filtroOrigem) return;
+            if (!planoPassaFiltrosTipoContagem(plano, filtroTipoRefeicao, filtroTipoUso)) return;
+            if (!planoDentroPeriodoContagem(plano, periodo.inicio, periodo.fim, opcoes.anoReferencia)) return;
+
+            const tipoItem = obterTipoItemPlano(plano);
+            const idPlano = plano.itemId || plano.receitaId;
+            if (!tipoItem || idPlano === undefined || idPlano === null || String(idPlano) === '') return;
+            if (!chavesBase.has(criarChaveContagem(tipoItem, String(idPlano)))) return;
+
+            const data = resolverDataOcorrenciaPlanoContagem(plano, periodo, opcoes.anoReferencia);
+            const semanaInformada = Number(plano?.semana);
+            const semana = Number.isInteger(semanaInformada) && semanaInformada > 0
+                ? semanaInformada
+                : data ? obterNumeroSemana(criarDataLocal(data)) : 0;
+            const intervalo = data
+                ? calcularIntervaloSemanaContagem(data)
+                : (plano?.tipo === 'mensal' ? obterIntervaloSemanaMensalContagem(plano, periodo) : null);
+            const registrarVia = via => registrar(plano, grupo, origem, data, semana, intervalo, via);
+
+            if (tipoItem === tipoAlvo && String(idPlano) === idAlvo) registrarVia([]);
+            if (modo !== 'indireta') return;
+
+            if (tipoItem === 'receita') {
+                if (tipoAlvo !== 'alimento') return;
+                const receita = receitasPorId.get(String(idPlano));
+                const via = [{ tipo: 'receita', id: String(idPlano), nome: String(receita?.nome || '') }];
+                percorrerAlimentosReceitaOcorrencia(receita, idAlvo, alimentosPorNome, () => registrarVia(via));
+                return;
+            }
+
+            if (tipoItem === 'refeicao') {
+                const refeicao = refeicoesPorId.get(String(idPlano));
+                if (!refeicao || !Array.isArray(refeicao.itens)) return;
+                const viaRefeicao = [{ tipo: 'refeicao', id: String(idPlano), nome: String(refeicao.nome || '') }];
+
+                refeicao.itens.forEach(item => {
+                    if (!item || typeof item !== 'object') return;
+                    const subTipo = item.itemTipo || (item.receitaId ? 'receita' : item.alimentoId ? 'alimento' : 'receita');
+                    const subId = item.itemId || (subTipo === 'alimento' ? item.alimentoId : item.receitaId);
+
+                    if (subTipo === 'alimento') {
+                        if (tipoAlvo === 'alimento' && String(subId) === idAlvo) registrarVia(viaRefeicao);
+                        return;
+                    }
+
+                    if (subTipo !== 'receita') return;
+                    if (tipoAlvo === 'receita' && String(subId) === idAlvo) registrarVia(viaRefeicao);
+                    if (tipoAlvo !== 'alimento') return;
+                    const receita = receitasPorId.get(String(subId));
+                    const viaReceita = [...viaRefeicao, { tipo: 'receita', id: String(subId), nome: String(receita?.nome || '') }];
+                    percorrerAlimentosReceitaOcorrencia(receita, idAlvo, alimentosPorNome, () => registrarVia(viaReceita));
+                });
+            }
+        });
+
+        return Array.from(ocorrencias.values()).sort((a, b) => {
+            const dataA = a.data || a.dataInicioSemana || '';
+            const dataB = b.data || b.dataInicioSemana || '';
+            return dataA.localeCompare(dataB)
+                || (a.semana || 0) - (b.semana || 0)
+                || a.grupoNome.localeCompare(b.grupoNome, 'pt-BR', { sensitivity: 'base' })
+                || a.refeicao.localeCompare(b.refeicao, 'pt-BR', { sensitivity: 'base' })
+                || a.via.map(item => `${item.tipo}:${item.nome}`).join('>')
+                    .localeCompare(b.via.map(item => `${item.tipo}:${item.nome}`).join('>'), 'pt-BR', { sensitivity: 'base' });
+        });
     }
 
     /* ---------- Armazenamento local ---------- */
@@ -1152,6 +1346,7 @@
         separarItensContagemPorTipo,
         agruparItensContagemPorCategoria,
         resumirPainelContagem,
+        listarOcorrenciasItemContagem,
         aplicarExclusoesRelacionadas,
         mesclarDadosCardapio,
         lerJSONArmazenado,

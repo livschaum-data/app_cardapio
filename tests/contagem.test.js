@@ -86,7 +86,7 @@ test('valida o periodo da contagem', () => {
         ],
     });
     const resultado = contar(dados, { dataInicio: '2026-12-14', dataFim: '2026-12-07' });
-    assert.deepEqual(resultado, { total: [], secoes: [] });
+    assert.deepEqual(resultado, { total: [] });
 });
 
 test('classifica a origem do planejamento por dia ou por semana', () => {
@@ -120,13 +120,9 @@ test('item geral de um dia especifico do planejamento mensal conta somente naque
 
     const naTerca = contar(dados, { dataInicio: '2026-01-06', dataFim: '2026-01-06' });
     assert.equal(vezes(naTerca, 'alimento', 'a1'), 1);
-    assert.equal(naTerca.secoes.length, 1);
-    assert.equal(naTerca.secoes[0].chave, 'simplificado:dia');
-    assert.equal(naTerca.secoes[0].origemNome, 'Planejamento por dia');
 
     const naQuarta = contar(dados, { dataInicio: '2026-01-07', dataFim: '2026-01-07' });
     assert.equal(vezes(naQuarta, 'alimento', 'a1'), 0);
-    assert.equal(naQuarta.secoes.length, 0);
 
     const naSemana = contar(dados, { dataInicio: '2026-01-05', dataFim: '2026-01-11' });
     assert.equal(vezes(naSemana, 'alimento', 'a1'), 1);
@@ -151,9 +147,6 @@ test('item semanal do planejamento mensal conta em qualquer dia da semana', () =
 
     const naQuarta = contar(dados, { dataInicio: '2026-01-07', dataFim: '2026-01-07' });
     assert.equal(vezes(naQuarta, 'alimento', 'a1'), 1);
-    assert.equal(naQuarta.secoes.length, 1);
-    assert.equal(naQuarta.secoes[0].chave, 'simplificado:semana');
-    assert.equal(naQuarta.secoes[0].origemNome, 'Planejamento por semana');
 
     const foraDaSemana = contar(dados, { dataInicio: '2026-01-12', dataFim: '2026-01-12' });
     assert.equal(vezes(foraDaSemana, 'alimento', 'a1'), 0);
@@ -251,9 +244,6 @@ test('contagem direta conta apenas o item planejado e indireta inclui componente
     assert.equal(vezes(indireta, 'alimento', 'a1'), 2);
     assert.equal(vezes(indireta, 'alimento', 'a2'), 1);
     assert.equal(vezes(indireta, 'receita', 'r2'), 0);
-
-    const secao = indireta.secoes.find(item => item.chave === 'adulto:dia');
-    assert.equal(secao.itens.find(item => item.itemId === 'a1').vezes, 2);
 });
 
 test('filtros de grupo e origem, notas e referencias removidas sao tratados', () => {
@@ -273,10 +263,6 @@ test('filtros de grupo e origem, notas e referencias removidas sao tratados', ()
     const todos = contar(dados, { dataInicio: '2026-12-07', dataFim: '2026-12-07' });
     assert.equal(vezes(todos, 'alimento', 'a1'), 3);
     assert.equal(vezes(todos, 'alimento', 'a2'), 1);
-    assert.deepEqual(
-        todos.secoes.map(secao => secao.chave),
-        ['simplificado:dia', 'simplificado:semana', 'adulto:dia', 'bebe:dia']
-    );
 
     const adulto = contar(dados, {
         dataInicio: '2026-12-07',
@@ -285,7 +271,6 @@ test('filtros de grupo e origem, notas e referencias removidas sao tratados', ()
     });
     assert.equal(vezes(adulto, 'alimento', 'a1'), 1);
     assert.equal(vezes(adulto, 'alimento', 'a2'), 0);
-    assert.deepEqual(adulto.secoes.map(secao => secao.chave), ['adulto:dia']);
 
     const porSemana = contar(dados, {
         dataInicio: '2026-12-07',
@@ -294,7 +279,6 @@ test('filtros de grupo e origem, notas e referencias removidas sao tratados', ()
     });
     assert.equal(vezes(porSemana, 'alimento', 'a1'), 1);
     assert.equal(vezes(porSemana, 'alimento', 'a2'), 0);
-    assert.deepEqual(porSemana.secoes.map(secao => secao.chave), ['simplificado:semana']);
 
     const porDia = contar(dados, {
         dataInicio: '2026-12-07',
@@ -303,10 +287,6 @@ test('filtros de grupo e origem, notas e referencias removidas sao tratados', ()
     });
     assert.equal(vezes(porDia, 'alimento', 'a1'), 2);
     assert.equal(vezes(porDia, 'alimento', 'a2'), 1);
-    assert.deepEqual(
-        porDia.secoes.map(secao => secao.chave),
-        ['simplificado:dia', 'adulto:dia', 'bebe:dia']
-    );
 });
 
 test('itens base normalizam categoria e tags e ignoram itens sem id', () => {
@@ -359,6 +339,22 @@ test('filtros de tipo, categoria e busca funcionam na lista de contagem', () => 
     );
 });
 
+test('filtro de categoria pode ser restrito ao tipo do item', () => {
+    const itens = [
+        { itemTipo: 'alimento', itemId: 'a1', nome: 'Lanche natural', categoria: 'Lanche', vezes: 1 },
+        { itemTipo: 'refeicao', itemId: 'm1', nome: 'Lanche da tarde', categoria: 'Lanche', vezes: 2 },
+    ];
+
+    assert.deepEqual(
+        nucleo.filtrarItensContagem(itens, { categoria: 'Lanche', categoriaTipo: 'refeicao' }).map(item => item.itemId),
+        ['m1']
+    );
+    assert.deepEqual(
+        nucleo.filtrarItensContagem(itens, { categoria: 'Lanche' }).map(item => item.itemId),
+        ['a1', 'm1']
+    );
+});
+
 test('ordenacao da contagem suporta mais usados, menos usados, nome e categoria', () => {
     const itens = [
         { itemTipo: 'alimento', itemId: 'a1', nome: 'Arroz', categoria: 'Carboidrato', vezes: 2 },
@@ -371,6 +367,21 @@ test('ordenacao da contagem suporta mais usados, menos usados, nome e categoria'
     assert.deepEqual(nucleo.ordenarItensContagem(itens, 'menos').map(item => item.itemId), ['r1', 'r2', 'a1', 'a2']);
     assert.deepEqual(nucleo.ordenarItensContagem(itens, 'nome').map(item => item.itemId), ['a1', 'r1', 'a2', 'r2']);
     assert.deepEqual(nucleo.ordenarItensContagem(itens, 'categoria').map(item => item.itemId), ['r1', 'a1', 'a2', 'r2']);
+});
+
+test('ordenacao por categoria no modo lista respeita a ordem configurada', () => {
+    const itens = [
+        { itemTipo: 'alimento', itemId: 'a1', nome: 'Arroz', categoria: 'Carboidrato', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a2', nome: 'Banana', categoria: 'Fruta', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a3', nome: 'Ovo', categoria: 'Proteina', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a4', nome: 'Sem categoria', categoria: '', vezes: 1 },
+        { itemTipo: 'alimento', itemId: 'a5', nome: 'Especial', categoria: 'Especial', vezes: 1 },
+    ];
+
+    assert.deepEqual(
+        nucleo.ordenarItensContagem(itens, 'categoria', ['Proteina', 'Fruta', 'Carboidrato']).map(item => item.itemId),
+        ['a3', 'a2', 'a1', 'a5', 'a4']
+    );
 });
 
 test('separa os itens da contagem em alimentos, receitas e refeicoes', () => {
@@ -424,4 +435,221 @@ test('resume os totais de um painel ignorando itens sem ocorrencias', () => {
     );
     assert.deepEqual(nucleo.resumirPainelContagem([]), { totalItens: 0, totalOcorrencias: 0 });
     assert.deepEqual(nucleo.resumirPainelContagem(), { totalItens: 0, totalOcorrencias: 0 });
+});
+
+test('listar ocorrencias mostra data, semana, grupo, refeicao e o caminho da contagem indireta', () => {
+    const dados = dadosBase({
+        planejamentos: [
+            {
+                id: 'p1',
+                grupo: 'adulto',
+                itemTipo: 'refeicao',
+                itemId: 'm1',
+                refeicao: 'Café da manhã',
+                tipo: 'calendario',
+                data: '2026-12-07',
+                semana: 50,
+                dia: 'segunda',
+            },
+        ],
+    });
+    const opcoes = {
+        dataInicio: '2026-12-07',
+        dataFim: '2026-12-07',
+        modo: 'indireta',
+        filtros: {},
+        anoReferencia: 2026,
+    };
+
+    const daRefeicao = nucleo.listarOcorrenciasItemContagem(dados, 'refeicao', 'm1', opcoes);
+    assert.equal(daRefeicao.length, 1);
+    assert.equal(daRefeicao[0].data, '2026-12-07');
+    assert.equal(daRefeicao[0].semana, 50);
+    assert.equal(daRefeicao[0].grupo, 'adulto');
+    assert.equal(daRefeicao[0].grupoNome, 'Adulto');
+    assert.equal(daRefeicao[0].refeicao, 'Café da manhã');
+    assert.equal(daRefeicao[0].dataInicioSemana, '2026-12-07');
+    assert.equal(daRefeicao[0].dataFimSemana, '2026-12-13');
+    assert.deepEqual(daRefeicao[0].via, []);
+
+    const doAlimento = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a1', opcoes);
+    assert.equal(doAlimento.length, 2);
+    assert.deepEqual(
+        doAlimento.map(ocorrencia => ocorrencia.via.map(item => `${item.tipo}:${item.id}`).join('>')).sort(),
+        ['refeicao:m1', 'refeicao:m1>receita:r1']
+    );
+    const contagem = contar(dados, {
+        dataInicio: '2026-12-07',
+        dataFim: '2026-12-07',
+        modo: 'indireta',
+    });
+    assert.equal(vezes(contagem, 'alimento', 'a1'), 2);
+    assert.equal(doAlimento.reduce((soma, ocorrencia) => soma + ocorrencia.repeticoes, 0), 2);
+
+    const direta = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a1', { ...opcoes, modo: 'direta' });
+    assert.deepEqual(direta, []);
+});
+
+test('filtros de tipo de refeicao e tipo de uso separam planos por origem', () => {
+    const dados = dadosBase({
+        planejamentos: [
+            { id: 'p1', grupo: 'adulto', itemTipo: 'alimento', itemId: 'a1', refeicao: 'Almoço', tipo: 'calendario', data: '2026-12-07' },
+            { id: 'p2', grupo: 'adulto', itemTipo: 'alimento', itemId: 'a2', refeicao: 'Jantar', tipo: 'calendario', data: '2026-12-07' },
+            { id: 'p3', grupo: 'adulto', itemTipo: 'alimento', itemId: 'a1', refeicao: 'Almoço', tipo: 'mensal', semana: 50, dia: '', data: '' },
+            { id: 'p4', grupo: 'adulto', itemTipo: 'alimento', itemId: 'a2', refeicao: 'Geral', tipo: 'mensal', semana: 50, dia: 'segunda', data: '' },
+            { id: 'p5', grupo: 'adulto', itemTipo: 'alimento', itemId: 'a1', refeicao: 'Lanche', tipo: 'mensal', semana: 50, dia: '', data: '' },
+        ],
+    });
+    const base = {
+        dataInicio: '2026-12-07',
+        dataFim: '2026-12-07',
+        modo: 'direta',
+        anoReferencia: 2026,
+    };
+
+    const porRefeicao = contar(dados, { ...base, filtros: { tipoRefeicao: 'Almoço' } });
+    assert.equal(vezes(porRefeicao, 'alimento', 'a1'), 1);
+    assert.equal(vezes(porRefeicao, 'alimento', 'a2'), 0);
+
+    const porUso = contar(dados, { ...base, filtros: { tipoUso: 'Almoço' } });
+    assert.equal(vezes(porUso, 'alimento', 'a1'), 1);
+    assert.equal(vezes(porUso, 'alimento', 'a2'), 0);
+
+    const usoGeral = contar(dados, { ...base, filtros: { tipoUso: 'Geral' } });
+    assert.equal(vezes(usoGeral, 'alimento', 'a2'), 1);
+    assert.equal(vezes(usoGeral, 'alimento', 'a1'), 0);
+
+    const combinado = contar(dados, {
+        ...base,
+        filtros: { tipoRefeicao: 'Almoço', tipoUso: 'Geral' },
+    });
+    assert.equal(vezes(combinado, 'alimento', 'a1'), 1);
+    assert.equal(vezes(combinado, 'alimento', 'a2'), 1);
+
+    const semResultado = contar(dados, { ...base, filtros: { tipoRefeicao: 'Ceia' } });
+    assert.equal(vezes(semResultado, 'alimento', 'a1'), 0);
+    assert.equal(vezes(semResultado, 'alimento', 'a2'), 0);
+
+    const ocorrenciasGeral = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a2', {
+        ...base,
+        filtros: { tipoUso: 'Geral' },
+    });
+    assert.equal(ocorrenciasGeral.length, 1);
+    assert.equal(ocorrenciasGeral[0].refeicao, 'Geral');
+
+    const ocorrenciasRefeicao = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a1', {
+        ...base,
+        filtros: { tipoRefeicao: 'Almoço' },
+    });
+    assert.equal(ocorrenciasRefeicao.length, 1);
+    assert.equal(ocorrenciasRefeicao[0].refeicao, 'Almoço');
+});
+
+test('ocorrencia mensal sem dia usa o intervalo da semana e com dia usa a data exata', () => {
+    const semanal = dadosBase({
+        planejamentos: [
+            {
+                id: 'p1',
+                grupo: 'simplificado',
+                itemTipo: 'alimento',
+                itemId: 'a1',
+                refeicao: 'Almoço',
+                tipo: 'mensal',
+                semana: 2,
+                dia: '',
+                data: '',
+            },
+        ],
+    });
+    const ocorrenciasSemana = nucleo.listarOcorrenciasItemContagem(semanal, 'alimento', 'a1', {
+        dataInicio: '2026-01-07',
+        dataFim: '2026-01-07',
+        modo: 'direta',
+        filtros: {},
+        anoReferencia: 2026,
+    });
+    assert.equal(ocorrenciasSemana.length, 1);
+    assert.equal(ocorrenciasSemana[0].data, '');
+    assert.equal(ocorrenciasSemana[0].semana, 2);
+    assert.equal(ocorrenciasSemana[0].dataInicioSemana, '2026-01-05');
+    assert.equal(ocorrenciasSemana[0].dataFimSemana, '2026-01-11');
+    assert.equal(ocorrenciasSemana[0].grupoNome, 'Simplificado');
+    assert.equal(ocorrenciasSemana[0].refeicao, 'Almoço');
+
+    const porDia = dadosBase({
+        planejamentos: [
+            {
+                id: 'p2',
+                grupo: 'simplificado',
+                itemTipo: 'alimento',
+                itemId: 'a1',
+                refeicao: 'Geral',
+                tipo: 'mensal',
+                semana: 2,
+                dia: 'terca',
+                data: '',
+            },
+        ],
+    });
+    const ocorrenciasDia = nucleo.listarOcorrenciasItemContagem(porDia, 'alimento', 'a1', {
+        dataInicio: '2026-01-06',
+        dataFim: '2026-01-06',
+        modo: 'direta',
+        filtros: {},
+        anoReferencia: 2026,
+    });
+    assert.equal(ocorrenciasDia.length, 1);
+    assert.equal(ocorrenciasDia[0].data, '2026-01-06');
+    assert.equal(ocorrenciasDia[0].semana, 2);
+    assert.equal(ocorrenciasDia[0].dataInicioSemana, '2026-01-05');
+    assert.equal(ocorrenciasDia[0].dataFimSemana, '2026-01-11');
+});
+
+test('ocorrencias agregam repeticoes no mesmo caminho e respeitam os filtros', () => {
+    const dados = dadosBase({
+        receitas: [
+            {
+                id: 'r9',
+                nome: 'Arroz duplo',
+                categoria: 'Pratos',
+                tags: [],
+                ingredientes: [{ alimentoId: 'a1' }, { alimentoId: 'a1' }],
+            },
+        ],
+        planejamentos: [
+            { id: 'p1', grupo: 'adulto', itemTipo: 'receita', itemId: 'r9', refeicao: 'Almoço', tipo: 'calendario', data: '2026-12-07' },
+            { id: 'p2', grupo: 'bebe', itemTipo: 'alimento', itemId: 'a1', refeicao: 'Jantar', tipo: 'calendario', data: '2026-12-07' },
+        ],
+    });
+    const ocorrencias = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a1', {
+        dataInicio: '2026-12-07',
+        dataFim: '2026-12-07',
+        modo: 'indireta',
+        filtros: { grupo: 'adulto' },
+        anoReferencia: 2026,
+    });
+
+    assert.equal(ocorrencias.length, 1);
+    assert.equal(ocorrencias[0].repeticoes, 2);
+    assert.equal(ocorrencias[0].grupo, 'adulto');
+    assert.equal(ocorrencias[0].refeicao, 'Almoço');
+    assert.equal(ocorrencias[0].via.length, 1);
+    assert.equal(ocorrencias[0].via[0].nome, 'Arroz duplo');
+
+    const contagem = contar(dados, {
+        dataInicio: '2026-12-07',
+        dataFim: '2026-12-07',
+        modo: 'indireta',
+        filtros: { grupo: 'adulto' },
+    });
+    assert.equal(vezes(contagem, 'alimento', 'a1'), 2);
+
+    const porSemana = nucleo.listarOcorrenciasItemContagem(dados, 'alimento', 'a1', {
+        dataInicio: '2026-12-07',
+        dataFim: '2026-12-07',
+        modo: 'indireta',
+        filtros: { grupo: 'adulto', origem: 'semana' },
+        anoReferencia: 2026,
+    });
+    assert.deepEqual(porSemana, []);
 });
