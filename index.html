@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261219-paineis-mensal">
+    <link rel="stylesheet" href="css/style.css?v=20261221-contagem-melhorias">
 </head>
 <body>
     <div id="app">
@@ -398,9 +398,10 @@
                 <div class="atalhos-contagem">
                     <button type="button" onclick="usarSemanaAtualContagem()">Semana atual</button>
                     <button type="button" onclick="usarMesAtualContagem()">M&ecirc;s atual</button>
+                    <button type="button" class="btn-limpar-contagem" onclick="limparFiltrosContagem()">Limpar filtros</button>
                 </div>
                 <label>
-                    Inicio
+                    In&iacute;cio
                     <input type="date" id="contagem-inicio" onchange="renderizarContagemAlimentos()">
                 </label>
                 <label>
@@ -421,11 +422,11 @@
                     </select>
                 </label>
                 <label>
-                    Planejamento
+                    Origem do planejamento
                     <select id="contagem-filtro-origem" onchange="renderizarContagemAlimentos()">
-                        <option value="">Dias e semanas</option>
-                        <option value="dias">Dias</option>
-                        <option value="semanas">Semanas</option>
+                        <option value="">Por dia e por semana</option>
+                        <option value="dia">Por dia (di&aacute;ria, semanal e calend&aacute;rio)</option>
+                        <option value="semana">Por semana (vis&atilde;o mensal)</option>
                     </select>
                 </label>
                 <label>
@@ -443,8 +444,21 @@
                         <option value="">Todas as categorias</option>
                     </select>
                 </label>
+                <label>
+                    Buscar
+                    <input type="search" id="contagem-busca" placeholder="Nome, categoria ou tag" oninput="renderizarContagemAlimentos()">
+                </label>
+                <label>
+                    Ordenar
+                    <select id="contagem-ordenacao" onchange="renderizarContagemAlimentos()">
+                        <option value="vezes">Mais usados</option>
+                        <option value="menos">Menos usados</option>
+                        <option value="nome">Nome (A-Z)</option>
+                        <option value="categoria">Categoria</option>
+                    </select>
+                </label>
             </div>
-            <div id="lista-contagem-alimentos" class="lista-contagem"></div>
+            <div id="lista-contagem-alimentos" class="lista-contagem" aria-live="polite"></div>
         </div>
 
         <div id="visao-registros" class="visao" style="display:none;">
@@ -815,12 +829,12 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261219-paineis-mensal"></script>
-    <script src="js/gerenciador-listas.js?v=20261219-paineis-mensal"></script>
-    <script src="js/supabase-config.js?v=20261219-paineis-mensal"></script>
+    <script src="js/nucleo-cardapio.js?v=20261221-contagem-melhorias"></script>
+    <script src="js/gerenciador-listas.js?v=20261221-contagem-melhorias"></script>
+    <script src="js/supabase-config.js?v=20261221-contagem-melhorias"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261219-paineis-mensal"></script>
-    <script src="js/livro.js?v=20261219-paineis-mensal"></script>
-    <script src="js/agenda-receitas.js?v=20261219-paineis-mensal"></script>
+    <script src="js/app.js?v=20261221-contagem-melhorias"></script>
+    <script src="js/livro.js?v=20261221-contagem-melhorias"></script>
+    <script src="js/agenda-receitas.js?v=20261221-contagem-melhorias"></script>
 </body>
 </html>

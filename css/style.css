@@ -1288,6 +1288,34 @@ body {
     min-width: 120px;
 }
 
+.atalhos-contagem .btn-limpar-contagem {
+    background: transparent;
+    border: 1px solid var(--cor-borda);
+    color: var(--cor-texto);
+}
+
+.atalhos-contagem .btn-limpar-contagem:hover {
+    background: var(--cor-selecionado);
+    color: var(--cor-texto);
+}
+
+.controles-contagem #contagem-busca {
+    min-width: 210px;
+}
+
+.controles-contagem input[aria-invalid="true"] {
+    border-color: var(--cor-alerta);
+    box-shadow: 0 0 0 1px var(--cor-alerta);
+}
+
+.sem-resultados-contagem {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+}
+
 .lista-contagem {
     display: grid;
     gap: 14px;

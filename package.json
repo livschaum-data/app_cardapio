@@ -4,7 +4,7 @@
   "private": true,
   "description": "Planejador de refeicoes offline com sincronizacao opcional na nuvem",
   "scripts": {
-    "test": "node --test tests/datas.test.js tests/sincronizacao.test.js tests/armazenamento.test.js tests/agenda-receitas.test.js"
+    "test": "node --test tests/datas.test.js tests/sincronizacao.test.js tests/armazenamento.test.js tests/agenda-receitas.test.js tests/contagem.test.js"
   },
   "engines": {
     "node": ">=18"

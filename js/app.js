@@ -11,6 +11,12 @@ const {
     normalizarCorHex,
     normalizarCoresTiposCategorias,
     normalizarListaTextoConfiguravel,
+    normalizarPeriodoContagem,
+    obterRotuloTipoContagem,
+    obterItensBaseContagem: obterItensBaseContagemNucleo,
+    contarItensNoPeriodo: contarItensNoPeriodoNucleo,
+    filtrarItensContagem: filtrarItensContagemNucleo,
+    ordenarItensContagem: ordenarItensContagemNucleo,
     formatarDataChave,
     criarDataLocal,
     obterIndiceSemanaSegunda,
@@ -5197,119 +5203,12 @@ function usarMesAtualContagem() {
     renderizarContagemAlimentos();
 }
 
-function obterDataPlano(plano) {
-    if (plano.data) return plano.data;
-    if (plano.semana && plano.dia) return formatarDataChave(obterDataSemanaDia(plano.semana, plano.dia));
-    return '';
-}
-
-function obterOrigemPlanoContagem(plano) {
-    return plano?.tipo === 'mensal' ? 'semanas' : 'dias';
-}
-
-function obterRotuloOrigemContagem(origem) {
-    return origem === 'semanas' ? 'Planejamentos de semanas' : 'Planejamentos de dias';
-}
-
-function obterNomeGrupoContagem(grupo) {
-    const id = normalizarGrupoPlanejamento(grupo);
-    return app.planejamentosGrupos.find(item => item.id === id)?.nome || 'Adulto';
-}
-
-function planoDentroPeriodoContagem(plano, dataInicio, dataFim) {
-    if (plano?.tipo === 'mensal') {
-        return semanaPlanoDentroPeriodo(plano, dataInicio, dataFim);
-    }
-
-    const data = obterDataPlano(plano);
-    return Boolean(data && data >= dataInicio && data <= dataFim);
-}
-
-function semanaPlanoDentroPeriodo(plano, dataInicio, dataFim) {
-    const semana = Number(plano?.semana);
-    if (!semana) return false;
-
-    const inicio = criarDataLocal(dataInicio);
-    const fim = criarDataLocal(dataFim);
-    const anoInicio = inicio.getFullYear();
-    const anoFim = fim.getFullYear();
-
-    for (let ano = anoInicio; ano <= anoFim; ano++) {
-        const inicioSemana = obterInicioSemana(semana, ano);
-        const fimSemana = new Date(inicioSemana);
-        fimSemana.setDate(inicioSemana.getDate() + 6);
-
-        if (inicioSemana <= fim && fimSemana >= inicio) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-function somarAlimentosReceita(receita, somar) {
-    if (!receita || !Array.isArray(receita.ingredientes)) return;
-
-    receita.ingredientes.forEach(ingrediente => {
-        if (typeof ingrediente === 'string') {
-            const alimento = buscarAlimentoPorNome(ingrediente);
-            somar('alimento', alimento?.id);
-            return;
-        }
-        somar('alimento', ingrediente.alimentoId);
-    });
-}
-
-function somarAlimentosRefeicao(refeicao, somar) {
-    if (!refeicao || !Array.isArray(refeicao.itens)) return;
-
-    refeicao.itens.forEach(item => {
-        if (item.itemTipo === 'alimento') {
-            somar('alimento', item.itemId);
-            return;
-        }
-
-        if (item.itemTipo === 'receita') {
-            somar('receita', item.itemId);
-            somarAlimentosReceita(buscarReceita(item.itemId), somar);
-        }
-    });
-}
-
-function criarChaveContagem(itemTipo, itemId) {
-    return `${itemTipo}:${itemId}`;
-}
-
 function obterItensBaseContagem() {
-    return [
-        ...app.alimentos.map(alimento => ({
-            itemTipo: 'alimento',
-            itemId: alimento.id,
-            nome: alimento.nome,
-            categoria: alimento.categoria || '',
-            tags: obterTagsReceita(alimento),
-        })),
-        ...app.receitas.map(receita => ({
-            itemTipo: 'receita',
-            itemId: receita.id,
-            nome: receita.nome,
-            categoria: receita.categoria || '',
-            tags: obterTagsReceita(receita),
-        })),
-        ...app.refeicoes.map(refeicao => ({
-            itemTipo: 'refeicao',
-            itemId: refeicao.id,
-            nome: refeicao.nome,
-            categoria: refeicao.categoria || '',
-            tags: obterTagsReceita(refeicao),
-        })),
-    ];
-}
-
-function obterRotuloTipoContagem(itemTipo) {
-    if (itemTipo === 'alimento') return 'Alimento';
-    if (itemTipo === 'refeicao') return 'Refeicao';
-    return 'Receita';
+    return obterItensBaseContagemNucleo({
+        alimentos: app.alimentos,
+        receitas: app.receitas,
+        refeicoes: app.refeicoes,
+    });
 }
 
 function atualizarFiltrosContagem(itensBase = obterItensBaseContagem()) {
@@ -5335,10 +5234,10 @@ function atualizarFiltrosContagem(itensBase = obterItensBaseContagem()) {
         : itensBase;
     const categorias = Array.from(new Set(
         itensFiltradosPorTipo
-            .map(item => item.categoria)
-            .filter(categoria => categoria && categoria.trim())
+            .map(item => String(item.categoria || '').trim())
+            .filter(Boolean)
     )).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const temSemCategoria = itensFiltradosPorTipo.some(item => !item.categoria);
+    const temSemCategoria = itensFiltradosPorTipo.some(item => !String(item.categoria || '').trim());
 
     filtroCategoria.innerHTML = '<option value="">Todas as categorias</option>' +
         (temSemCategoria ? '<option value="__sem_categoria">Sem categoria</option>' : '') +
@@ -5349,107 +5248,19 @@ function atualizarFiltrosContagem(itensBase = obterItensBaseContagem()) {
 }
 
 function contarItensNoPeriodo(dataInicio, dataFim, modo = 'direta', filtros = {}) {
-    const contagem = new Map();
-    const secoes = new Map();
-
-    const criarSecao = (grupo, origem) => {
-        const grupoId = normalizarGrupoPlanejamento(grupo);
-        const chave = `${grupoId}:${origem}`;
-
-        if (!secoes.has(chave)) {
-            secoes.set(chave, {
-                chave,
-                grupo: grupoId,
-                grupoNome: obterNomeGrupoContagem(grupoId),
-                origem,
-                origemNome: obterRotuloOrigemContagem(origem),
-                contagem: new Map(),
-            });
-        }
-
-        return secoes.get(chave);
-    };
-
-    const somar = (itemTipo, itemId, secao = null) => {
-        if (!itemTipo || !itemId) return;
-        const chave = criarChaveContagem(itemTipo, itemId);
-        const atual = contagem.get(chave) || 0;
-        contagem.set(chave, atual + 1);
-
-        if (secao) {
-            const atualSecao = secao.contagem.get(chave) || 0;
-            secao.contagem.set(chave, atualSecao + 1);
-        }
-    };
-
-    app.planejamentos
-        .filter(plano => {
-            const grupo = normalizarGrupoPlanejamento(plano?.grupo);
-            const origem = obterOrigemPlanoContagem(plano);
-
-            return !planejamentoEhNotaDia(plano) &&
-                !planejamentoEhNotaSemana(plano) &&
-                (!filtros.grupo || grupo === filtros.grupo) &&
-                (!filtros.origem || origem === filtros.origem) &&
-                planoDentroPeriodoContagem(plano, dataInicio, dataFim);
-        })
-        .forEach(plano => {
-            const tipoItem = obterTipoItemPlano(plano);
-            const itemId = obterItemIdPlano(plano);
-            const secao = criarSecao(plano.grupo, obterOrigemPlanoContagem(plano));
-
-            somar(tipoItem, itemId, secao);
-            if (modo !== 'indireta') return;
-
-            if (tipoItem === 'receita') {
-                somarAlimentosReceita(buscarReceita(itemId), (subTipo, subId) => somar(subTipo, subId, secao));
-                return;
-            }
-
-            if (tipoItem === 'refeicao') {
-                somarAlimentosRefeicao(buscarRefeicao(itemId), (subTipo, subId) => somar(subTipo, subId, secao));
-            }
-        });
-
-    const pesoTipo = { alimento: 1, receita: 2, refeicao: 3 };
-    const ordenarItens = itens => itens.sort((a, b) =>
-        b.vezes - a.vezes ||
-        (pesoTipo[a.itemTipo] - pesoTipo[b.itemTipo]) ||
-        a.nome.localeCompare(b.nome, 'pt-BR')
-    );
-
-    const itensBase = obterItensBaseContagem();
-    const total = ordenarItens(itensBase
-        .map(item => ({
-            ...item,
-            vezes: contagem.get(criarChaveContagem(item.itemTipo, item.itemId)) || 0,
-        }))
-    );
-
-    const secoesOrdenadas = Array.from(secoes.values())
-        .sort((a, b) =>
-            app.planejamentosGrupos.findIndex(grupo => grupo.id === a.grupo) -
-            app.planejamentosGrupos.findIndex(grupo => grupo.id === b.grupo) ||
-            a.origem.localeCompare(b.origem, 'pt-BR')
-        )
-        .map(secao => ({
-            ...secao,
-            itens: ordenarItens(itensBase.map(item => ({
-                ...item,
-                vezes: secao.contagem.get(criarChaveContagem(item.itemTipo, item.itemId)) || 0,
-            }))),
-        }));
-
-    return { total, secoes: secoesOrdenadas };
-}
-
-function filtrarItensContagem(itens, filtroTipo, filtroCategoria) {
-    return itens.filter(item =>
-        item.vezes > 0 &&
-        (!filtroTipo || item.itemTipo === filtroTipo) &&
-        (!filtroCategoria ||
-            (filtroCategoria === '__sem_categoria' ? !item.categoria : item.categoria === filtroCategoria))
-    );
+    return contarItensNoPeriodoNucleo({
+        alimentos: app.alimentos,
+        receitas: app.receitas,
+        refeicoes: app.refeicoes,
+        planejamentos: app.planejamentos,
+        planejamentosGrupos: app.planejamentosGrupos,
+    }, {
+        dataInicio,
+        dataFim,
+        modo,
+        filtros,
+        anoReferencia: app.anoAtual,
+    });
 }
 
 function renderizarLinhaContagem(item) {
@@ -5484,6 +5295,38 @@ function renderizarSecaoContagem(titulo, itens, classe = '') {
     `;
 }
 
+function obterFiltrosContagem() {
+    return {
+        grupo: document.getElementById('contagem-filtro-grupo')?.value || '',
+        origem: document.getElementById('contagem-filtro-origem')?.value || '',
+        tipo: document.getElementById('contagem-filtro-tipo')?.value || '',
+        categoria: document.getElementById('contagem-filtro-categoria')?.value || '',
+        busca: document.getElementById('contagem-busca')?.value || '',
+        ordenacao: document.getElementById('contagem-ordenacao')?.value || 'vezes',
+    };
+}
+
+function definirEstadoPeriodoContagem(erro) {
+    const invalido = Boolean(erro);
+    ['contagem-inicio', 'contagem-fim'].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        if (invalido) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+    });
+}
+
+function limparFiltrosContagem() {
+    ['contagem-filtro-grupo', 'contagem-filtro-origem', 'contagem-filtro-tipo', 'contagem-filtro-categoria', 'contagem-busca']
+        .forEach(id => {
+            const campo = document.getElementById(id);
+            if (campo) campo.value = '';
+        });
+    const ordenacao = document.getElementById('contagem-ordenacao');
+    if (ordenacao) ordenacao.value = 'vezes';
+    renderizarContagemAlimentos();
+}
+
 function renderizarContagemAlimentos() {
     const container = document.getElementById('lista-contagem-alimentos');
     if (!container) return;
@@ -5493,30 +5336,58 @@ function renderizarContagemAlimentos() {
     const fim = document.getElementById('contagem-fim')?.value;
     const modo = document.getElementById('contagem-modo')?.value || 'direta';
     atualizarFiltrosContagem();
-    const filtroGrupo = document.getElementById('contagem-filtro-grupo')?.value || '';
-    const filtroOrigem = document.getElementById('contagem-filtro-origem')?.value || '';
-    const filtroTipo = document.getElementById('contagem-filtro-tipo')?.value || '';
-    const filtroCategoria = document.getElementById('contagem-filtro-categoria')?.value || '';
+    const filtros = obterFiltrosContagem();
+    const periodo = normalizarPeriodoContagem(inicio, fim);
+    definirEstadoPeriodoContagem(periodo.erro);
 
-    if (!inicio || !fim) {
-        container.innerHTML = '<div class="sem-resultados">Selecione um periodo.</div>';
+    if (!periodo.valido) {
+        const mensagem = periodo.erro === 'invertido'
+            ? 'A data de início deve ser anterior ou igual à data de fim.'
+            : 'Informe uma data de início e uma data de fim válidas.';
+        container.innerHTML = `<div class="sem-resultados" role="status">${mensagem}</div>`;
         return;
     }
 
-    const resultado = contarItensNoPeriodo(inicio, fim, modo, {
-        grupo: filtroGrupo,
-        origem: filtroOrigem,
+    const resultado = contarItensNoPeriodo(periodo.inicio, periodo.fim, modo, {
+        grupo: filtros.grupo,
+        origem: filtros.origem,
     });
-    const total = filtrarItensContagem(resultado.total, filtroTipo, filtroCategoria);
+    const aplicarFiltros = itens => ordenarItensContagemNucleo(
+        filtrarItensContagemNucleo(itens, {
+            tipo: filtros.tipo,
+            categoria: filtros.categoria,
+            busca: filtros.busca,
+        }),
+        filtros.ordenacao
+    );
+    const total = aplicarFiltros(resultado.total);
     const secoes = resultado.secoes
         .map(secao => ({
             ...secao,
-            itens: filtrarItensContagem(secao.itens, filtroTipo, filtroCategoria),
+            itens: aplicarFiltros(secao.itens),
         }))
         .filter(secao => secao.itens.length > 0);
 
     if (total.length === 0 && secoes.length === 0) {
-        container.innerHTML = '<div class="sem-resultados">Nenhum item encontrado para os filtros selecionados.</div>';
+        const semItensNoPeriodo = !resultado.total.some(item => item.vezes > 0);
+        if (semItensNoPeriodo) {
+            container.innerHTML = '<div class="sem-resultados" role="status">Nenhum item planejado no período selecionado.</div>';
+            return;
+        }
+
+        const temFiltros = Boolean(
+            filtros.grupo ||
+            filtros.origem ||
+            filtros.tipo ||
+            filtros.categoria ||
+            filtros.busca.trim()
+        );
+        container.innerHTML = `
+            <div class="sem-resultados sem-resultados-contagem" role="status">
+                <span>Nenhum item encontrado para os filtros ou busca informados.</span>
+                ${temFiltros ? '<button type="button" class="btn-secundario" onclick="limparFiltrosContagem()">Limpar filtros</button>' : ''}
+            </div>
+        `;
         return;
     }
 
@@ -6703,6 +6574,7 @@ Object.assign(window, {
     renderizarContagemAlimentos,
     usarSemanaAtualContagem,
     usarMesAtualContagem,
+    limparFiltrosContagem,
     selecionarFiltroItemModal,
     limparFiltrosModalSelecao,
     abrirCategoriasAlimentos,
