@@ -2877,6 +2877,34 @@ function alternarNovoItemPlanejamento(forcarAbrir = null) {
     painel.style.display = abrir ? 'grid' : 'none';
 }
 
+function alternarOpcoesNovoItemSidebar(forcarAbrir = null) {
+    const painel = document.getElementById('opcoes-novo-item-sidebar');
+    const botao = document.getElementById('btn-novo-item-sidebar');
+    if (!painel) return;
+
+    const abrir = forcarAbrir === null ? painel.style.display === 'none' : Boolean(forcarAbrir);
+    painel.style.display = abrir ? 'grid' : 'none';
+    if (botao) botao.setAttribute('aria-expanded', String(abrir));
+}
+
+function iniciarNovoItemSidebar(itemTipo) {
+    alternarOpcoesNovoItemSidebar(false);
+    window.reabrirSelecaoAposCadastro = false;
+    window.contextoPlanejar = null;
+
+    if (itemTipo === 'alimento') {
+        abrirModalAlimento();
+        return;
+    }
+
+    if (itemTipo === 'refeicao') {
+        abrirModalRefeicao();
+        return;
+    }
+
+    abrirModalReceita();
+}
+
 function criarItemParaPlanejamento(itemTipo) {
     window.reabrirSelecaoAposCadastro = true;
     alternarNovoItemPlanejamento(false);
@@ -7186,6 +7214,8 @@ Object.assign(window, {
     abrirCalendarioNavegacao,
     alternarNovoItemPlanejamento,
     criarItemParaPlanejamento,
+    alternarOpcoesNovoItemSidebar,
+    iniciarNovoItemSidebar,
     ordenarModalSelecao,
     alternarPainelNuvem,
     fecharPainelNuvem,

@@ -2912,6 +2912,40 @@ body {
     color: var(--cor-primaria);
 }
 
+.sidebar-novo-item {
+    display: grid;
+    gap: 6px;
+}
+
+.btn-novo-item-sidebar {
+    align-items: center;
+    background: var(--cor-primaria);
+    border: 1px solid var(--cor-primaria);
+    border-radius: 8px;
+    box-shadow: var(--sombra);
+    color: white;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    gap: 8px;
+    justify-content: center;
+    min-height: 38px;
+    padding: 8px 10px;
+    width: 100%;
+}
+
+.btn-novo-item-sidebar:hover,
+.btn-novo-item-sidebar[aria-expanded="true"] {
+    background: var(--cor-secundaria);
+    border-color: var(--cor-secundaria);
+}
+
+.sidebar-novo-item .opcoes-novo-item-sidebar {
+    grid-template-columns: 1fr;
+}
+
 .sidebar-configuracoes {
     border-top: 1px solid var(--cor-borda);
     margin-top: 2px;

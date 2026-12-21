@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261221-contagem-filtros-tipos">
+    <link rel="stylesheet" href="css/style.css?v=20261221-menu-lateral">
 </head>
 <body>
     <div id="app">
@@ -32,28 +32,34 @@
                     <span id="status-nuvem-texto">Salvo neste aparelho</span>
                 </button>
             </div>
+            <div class="sidebar-novo-item">
+                <button type="button" id="btn-novo-item-sidebar" class="btn-novo-item-sidebar" onclick="alternarOpcoesNovoItemSidebar()" aria-expanded="false" aria-controls="opcoes-novo-item-sidebar">
+                    <span aria-hidden="true">+</span> Adicionar novo item
+                </button>
+                <div id="opcoes-novo-item-sidebar" class="opcoes-novo-item-planejamento opcoes-novo-item-sidebar" style="display:none;">
+                    <button type="button" onclick="iniciarNovoItemSidebar('receita')">Receita</button>
+                    <button type="button" onclick="iniciarNovoItemSidebar('refeicao')">Refei&ccedil;&atilde;o</button>
+                    <button type="button" onclick="iniciarNovoItemSidebar('alimento')">Alimento</button>
+                </div>
+            </div>
             <nav class="abas" aria-label="Navegacao principal">
                 <span class="sidebar-label">Planejamento</span>
                 <button class="aba-btn ativo" onclick="mostrarVisao('diaria')">Di&aacute;ria</button>
                 <button class="aba-btn" onclick="mostrarVisao('semanal')">Semanal</button>
                 <button class="aba-btn" onclick="mostrarVisao('mensal')">Mensal</button>
                 <button class="aba-btn" onclick="mostrarVisao('calendario')">Calend&aacute;rio</button>
-                <span class="sidebar-label">Registros</span>
-                <button class="aba-btn" onclick="mostrarVisao('registros')">Registros</button>
                 <span class="sidebar-label">Cadastros</span>
-                <button class="aba-btn" onclick="mostrarVisao('receitas')">Receitas</button>
-                <button class="aba-btn" onclick="mostrarVisao('livro')">Livro de receitas</button>
-                <button class="aba-btn" onclick="mostrarVisao('refeicoes')">Refei&ccedil;&otilde;es</button>
                 <button class="aba-btn" onclick="mostrarVisao('alimentos')">Alimentos</button>
-                <span class="sidebar-label">Relat&oacute;rios</span>
+                <button class="aba-btn" onclick="mostrarVisao('receitas')">Receitas</button>
+                <button class="aba-btn" onclick="mostrarVisao('refeicoes')">Refei&ccedil;&otilde;es</button>
+                <span class="sidebar-label">Utilidades</span>
+                <button class="aba-btn" onclick="mostrarVisao('livro')">Livro de receitas</button>
+                <button class="aba-btn" onclick="mostrarVisao('registros')">Registros</button>
                 <button class="aba-btn" onclick="mostrarVisao('contagem')">Contagem</button>
             </nav>
             <details class="sidebar-configuracoes">
                 <summary>Configura&ccedil;&otilde;es</summary>
                 <nav class="menu-principal" aria-label="Configuracoes">
-                    <button class="menu-btn" onclick="abrirModalReceita()">Nova Receita</button>
-                    <button class="menu-btn" onclick="abrirModalRefeicao()">Nova Refei&ccedil;&atilde;o</button>
-                    <button class="menu-btn" onclick="abrirModalAlimento()">Novo Alimento</button>
                     <button class="menu-btn" onclick="abrirTiposRefeicao()">Tipos de Refei&ccedil;&atilde;o</button>
                     <button class="menu-btn" onclick="abrirTiposUso()">Tipos de Uso</button>
                     <button class="menu-btn" id="btn-categorias" onclick="abrirCategorias()">Categorias de Receitas</button>
@@ -853,12 +859,13 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261221-contagem-filtros-tipos"></script>
-    <script src="js/gerenciador-listas.js?v=20261221-contagem-filtros-tipos"></script>
-    <script src="js/supabase-config.js?v=20261221-contagem-filtros-tipos"></script>
+    <script src="js/nucleo-cardapio.js?v=20261221-menu-lateral"></script>
+    <script src="js/gerenciador-listas.js?v=20261221-menu-lateral"></script>
+    <script src="js/supabase-config.js?v=20261221-menu-lateral"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261221-contagem-filtros-tipos"></script>
-    <script src="js/livro.js?v=20261221-contagem-filtros-tipos"></script>
-    <script src="js/agenda-receitas.js?v=20261221-contagem-filtros-tipos"></script>
+    <script src="js/app.js?v=20261221-menu-lateral"></script>
+    <script src="js/livro.js?v=20261221-menu-lateral"></script>
+    <script src="js/agenda-receitas.js?v=20261221-menu-lateral"></script>
 </body>
 </html>
+
