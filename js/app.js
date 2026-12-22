@@ -91,6 +91,9 @@ const app = {
         categoriasRecolhidas: new Set(),
         preferenciasCarregadas: false,
         filtrosAbertosMobile: false,
+        periodoAberto: false,
+        periodoAnoBase: new Date().getFullYear(),
+        eventosPeriodoConfigurados: false,
         consultaAtual: null,
     },
 
@@ -5246,31 +5249,261 @@ function configurarPeriodoContagemPadrao() {
     fimInput.value = formatarDataChave(fim);
 }
 
-function usarSemanaAtualContagem() {
+const MESES_CONTAGEM = [
+    { curto: 'Jan', nome: 'Janeiro' },
+    { curto: 'Fev', nome: 'Fevereiro' },
+    { curto: 'Mar', nome: 'Março' },
+    { curto: 'Abr', nome: 'Abril' },
+    { curto: 'Mai', nome: 'Maio' },
+    { curto: 'Jun', nome: 'Junho' },
+    { curto: 'Jul', nome: 'Julho' },
+    { curto: 'Ago', nome: 'Agosto' },
+    { curto: 'Set', nome: 'Setembro' },
+    { curto: 'Out', nome: 'Outubro' },
+    { curto: 'Nov', nome: 'Novembro' },
+    { curto: 'Dez', nome: 'Dezembro' },
+];
+
+function formatarDataCurtaPeriodoContagem(dataStr) {
+    if (!dataStr) return '';
+    const partes = String(dataStr).split('-');
+    if (partes.length !== 3) return dataStr;
+    const [ano, mes, dia] = partes;
+    return `${dia}/${mes}/${ano.slice(-2)}`;
+}
+
+function formatarDataCompletaPeriodoContagem(dataStr) {
+    if (!dataStr) return '';
+    const partes = String(dataStr).split('-');
+    if (partes.length !== 3) return dataStr;
+    const [ano, mes, dia] = partes;
+    return `${dia}/${mes}/${ano}`;
+}
+
+function sincronizarPopoverPeriodoContagem() {
+    const aberto = Boolean(app.contagemUi.periodoAberto);
+    const botao = document.getElementById('btn-periodo-contagem');
+    if (botao) {
+        botao.setAttribute('aria-expanded', String(aberto));
+        botao.classList.toggle('aberto', aberto);
+    }
+    const popover = document.getElementById('popover-periodo-contagem');
+    if (popover) popover.hidden = !aberto;
+}
+
+function configurarEventosPeriodoContagem() {
+    if (app.contagemUi.eventosPeriodoConfigurados) return;
+    app.contagemUi.eventosPeriodoConfigurados = true;
+
+    document.addEventListener('click', evento => {
+        if (!app.contagemUi.periodoAberto) return;
+        const seletor = document.getElementById('seletor-periodo-contagem');
+        if (seletor && !seletor.contains(evento.target)) {
+            fecharPopoverPeriodoContagem();
+        }
+    });
+
+    document.addEventListener('keydown', evento => {
+        if (evento.key !== 'Escape' || !app.contagemUi.periodoAberto) return;
+        fecharPopoverPeriodoContagem();
+        document.getElementById('btn-periodo-contagem')?.focus();
+    });
+}
+
+function fecharPopoverPeriodoContagem() {
+    if (!app.contagemUi.periodoAberto) return;
+    app.contagemUi.periodoAberto = false;
+    sincronizarPopoverPeriodoContagem();
+}
+
+function atualizarBotaoPeriodoContagem(periodo) {
+    const botao = document.getElementById('btn-periodo-contagem');
+    const rotulo = document.getElementById('contagem-periodo-rotulo');
+    const valido = Boolean(periodo?.valido);
+
+    if (rotulo) {
+        rotulo.textContent = valido
+            ? `${formatarDataCurtaPeriodoContagem(periodo.inicio)} → ${formatarDataCurtaPeriodoContagem(periodo.fim)}`
+            : 'Selecionar período';
+    }
+
+    if (botao) {
+        if (valido) {
+            const intervalo = `${formatarDataCompletaPeriodoContagem(periodo.inicio)} a ${formatarDataCompletaPeriodoContagem(periodo.fim)}`;
+            botao.removeAttribute('aria-invalid');
+            botao.setAttribute('title', intervalo);
+            botao.setAttribute('aria-label', `Período selecionado: ${intervalo}. Alterar período.`);
+        } else {
+            botao.setAttribute('aria-invalid', 'true');
+            botao.setAttribute('title', 'Período inválido');
+            botao.setAttribute('aria-label', 'Período inválido. Alterar período.');
+        }
+    }
+
+    const erro = document.getElementById('periodo-erro-contagem');
+    if (erro) {
+        let mensagem = '';
+        if (periodo?.erro === 'invertido') mensagem = 'A data inicial deve ser anterior ou igual à data final.';
+        else if (periodo?.erro) mensagem = 'Informe datas válidas para início e fim.';
+        erro.textContent = mensagem;
+        erro.hidden = !mensagem;
+    }
+}
+
+function renderizarMesesPeriodoContagem(periodo) {
+    const container = document.getElementById('periodo-meses-contagem');
+    if (!container) return;
+
+    const baseInformada = Number(app.contagemUi.periodoAnoBase);
+    const base = Math.min(2100, Math.max(1901, Number.isInteger(baseInformada) ? baseInformada : new Date().getFullYear()));
+    app.contagemUi.periodoAnoBase = base;
+    const valido = Boolean(periodo?.valido);
+
+    container.innerHTML = [base, base - 1].map(ano => {
+        const meses = MESES_CONTAGEM.map((mes, indice) => {
+            const mm = String(indice + 1).padStart(2, '0');
+            const inicioMes = `${ano}-${mm}-01`;
+            const ultimoDia = formatarDataChave(new Date(ano, indice + 1, 0));
+            const inicioNoMes = valido && periodo.inicio >= inicioMes && periodo.inicio <= ultimoDia;
+            const fimNoMes = valido && periodo.fim >= inicioMes && periodo.fim <= ultimoDia;
+            const ativo = inicioNoMes || fimNoMes;
+            const incluido = valido && !ativo && periodo.inicio <= inicioMes && periodo.fim >= ultimoDia;
+            const classe = ativo ? ' ativo' : incluido ? ' incluido' : '';
+            return `<button type="button" class="periodo-mes-btn${classe}" onclick="selecionarMesPeriodoContagem(${ano}, ${indice})" aria-label="${mes.nome} de ${ano}" title="${mes.nome} de ${ano}">${mes.curto}</button>`;
+        }).join('');
+        return `
+            <div class="periodo-meses-bloco">
+                <div class="periodo-meses-ano">${ano}</div>
+                <div class="periodo-meses-grade" role="group" aria-label="Meses de ${ano}">${meses}</div>
+            </div>
+        `;
+    }).join('');
+
+    const btnAnterior = document.getElementById('btn-periodo-ano-anterior');
+    const btnProximo = document.getElementById('btn-periodo-ano-proximo');
+    if (btnAnterior) btnAnterior.disabled = base - 2 < 1900;
+    if (btnProximo) btnProximo.disabled = base + 2 > 2100;
+}
+
+function alternarPopoverPeriodoContagem() {
+    const abrir = !app.contagemUi.periodoAberto;
+    app.contagemUi.periodoAberto = abrir;
+
+    if (abrir) {
+        const inicio = document.getElementById('contagem-inicio')?.value;
+        const fim = document.getElementById('contagem-fim')?.value;
+        const periodo = normalizarPeriodoContagem(inicio, fim);
+        const anoFim = Number(String(periodo.valido ? periodo.fim : fim || '').slice(0, 4));
+        app.contagemUi.periodoAnoBase = Number.isInteger(anoFim) && anoFim > 0
+            ? anoFim
+            : new Date().getFullYear();
+        renderizarMesesPeriodoContagem(periodo);
+    }
+
+    sincronizarPopoverPeriodoContagem();
+    if (!abrir) document.getElementById('btn-periodo-contagem')?.focus();
+}
+
+function mudarAnoBasePeriodoContagem(delta) {
+    const base = Number.isInteger(Number(app.contagemUi.periodoAnoBase))
+        ? Number(app.contagemUi.periodoAnoBase)
+        : new Date().getFullYear();
+    app.contagemUi.periodoAnoBase = Math.min(2100, Math.max(1901, base + (Number(delta) || 0)));
+    const inicio = document.getElementById('contagem-inicio')?.value;
+    const fim = document.getElementById('contagem-fim')?.value;
+    renderizarMesesPeriodoContagem(normalizarPeriodoContagem(inicio, fim));
+}
+
+function aplicarPeriodoContagemDatas(dataInicio, dataFim) {
     const inicioInput = document.getElementById('contagem-inicio');
     const fimInput = document.getElementById('contagem-fim');
     if (!inicioInput || !fimInput) return;
-
-    const hoje = new Date();
-    const inicio = obterInicioSemana(obterNumeroSemana(hoje), hoje.getFullYear());
-    const fim = new Date(inicio);
-    fim.setDate(inicio.getDate() + 6);
-    inicioInput.value = formatarDataChave(inicio);
-    fimInput.value = formatarDataChave(fim);
+    inicioInput.value = dataInicio;
+    fimInput.value = dataFim;
     renderizarContagemAlimentos();
 }
 
-function usarMesAtualContagem() {
-    const inicioInput = document.getElementById('contagem-inicio');
-    const fimInput = document.getElementById('contagem-fim');
-    if (!inicioInput || !fimInput) return;
+function selecionarMesPeriodoContagem(ano, mesIndice) {
+    const inicio = new Date(ano, mesIndice, 1);
+    const fim = new Date(ano, mesIndice + 1, 0);
+    fecharPopoverPeriodoContagem();
+    aplicarPeriodoContagemDatas(formatarDataChave(inicio), formatarDataChave(fim));
+}
 
+function subtrairMesesDataContagem(data, meses) {
+    const ano = data.getFullYear();
+    const mes = data.getMonth() - meses;
+    const ultimoDia = new Date(ano, mes + 1, 0).getDate();
+    return new Date(ano, mes, Math.min(data.getDate(), ultimoDia));
+}
+
+function obterIntervaloTodoPeriodoContagem() {
+    const datas = [];
+    let temMensalSemData = false;
+
+    (Array.isArray(app.planejamentos) ? app.planejamentos : []).forEach(plano => {
+        if (!plano || planejamentoEhNotaDia(plano) || planejamentoEhNotaSemana(plano)) return;
+        if (plano.data && /^\d{4}-\d{2}-\d{2}$/.test(plano.data)) {
+            datas.push(plano.data);
+            return;
+        }
+        if (plano.tipo === 'mensal') {
+            temMensalSemData = true;
+            return;
+        }
+        if (plano.semana && plano.dia) {
+            datas.push(formatarDataChave(obterDataSemanaDia(plano.semana, plano.dia, app.anoAtual)));
+        }
+    });
+
+    const anoAtual = new Date().getFullYear();
+    if (temMensalSemData) {
+        datas.push(`${anoAtual}-01-01`, `${anoAtual}-12-31`);
+    }
+    if (!datas.length) {
+        return { inicio: `${anoAtual}-01-01`, fim: `${anoAtual}-12-31` };
+    }
+
+    datas.sort();
+    return { inicio: datas[0], fim: datas[datas.length - 1] };
+}
+
+function aplicarPresetPeriodoContagem(preset) {
     const hoje = new Date();
-    const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-    const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-    inicioInput.value = formatarDataChave(inicio);
-    fimInput.value = formatarDataChave(fim);
-    renderizarContagemAlimentos();
+    let inicio = '';
+    let fim = '';
+
+    if (preset === 'semana') {
+        const inicioSemana = obterInicioSemana(obterNumeroSemana(hoje), hoje.getFullYear());
+        const fimSemana = new Date(inicioSemana);
+        fimSemana.setDate(inicioSemana.getDate() + 6);
+        inicio = formatarDataChave(inicioSemana);
+        fim = formatarDataChave(fimSemana);
+    } else if (preset === 'mes') {
+        inicio = formatarDataChave(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+        fim = formatarDataChave(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
+    } else if (['3m', '6m', '9m', '12m'].includes(preset)) {
+        const meses = Number(preset.replace('m', ''));
+        inicio = formatarDataChave(subtrairMesesDataContagem(hoje, meses));
+        fim = formatarDataChave(hoje);
+    } else if (preset === 'tudo') {
+        const intervalo = obterIntervaloTodoPeriodoContagem();
+        inicio = intervalo.inicio;
+        fim = intervalo.fim;
+    } else {
+        return;
+    }
+
+    fecharPopoverPeriodoContagem();
+    aplicarPeriodoContagemDatas(inicio, fim);
+}
+
+function usarSemanaAtualContagem() {
+    aplicarPresetPeriodoContagem('semana');
+}
+
+function usarMesAtualContagem() {
+    aplicarPresetPeriodoContagem('mes');
 }
 
 function obterItensBaseContagem() {
@@ -5866,7 +6099,7 @@ function definirEstadoPeriodoContagem(erro) {
 }
 
 function atualizarBotaoLimparFiltrosContagem(temFiltrosAtivos) {
-    const botao = document.querySelector('.atalhos-contagem .btn-limpar-contagem');
+    const botao = document.getElementById('btn-limpar-filtros-contagem');
     if (!botao) return;
     botao.disabled = !temFiltrosAtivos;
 }
@@ -6024,6 +6257,7 @@ function renderizarContagemAlimentos() {
     }
 
     carregarPreferenciasContagem();
+    configurarEventosPeriodoContagem();
     configurarPeriodoContagemPadrao();
     const inicio = document.getElementById('contagem-inicio')?.value;
     const fim = document.getElementById('contagem-fim')?.value;
@@ -6033,6 +6267,15 @@ function renderizarContagemAlimentos() {
     const filtros = obterFiltrosContagem();
     const periodo = normalizarPeriodoContagem(inicio, fim);
     definirEstadoPeriodoContagem(periodo.erro);
+    atualizarBotaoPeriodoContagem(periodo);
+    if (app.contagemUi.periodoAberto && periodo.valido) {
+        const base = Number(app.contagemUi.periodoAnoBase);
+        const anoFim = Number(periodo.fim.slice(0, 4));
+        if (!Number.isInteger(base) || anoFim > base || anoFim < base - 1) {
+            app.contagemUi.periodoAnoBase = anoFim;
+        }
+    }
+    renderizarMesesPeriodoContagem(periodo);
     const temFiltrosAtivos = temFiltrosAtivosContagem(filtros);
 
     atualizarBotaoLimparFiltrosContagem(temFiltrosAtivos);
@@ -7290,6 +7533,10 @@ Object.assign(window, {
     alterarOrdenacaoContagem,
     alternarGrupoCategoriaContagem,
     selecionarGrupoContagem,
+    alternarPopoverPeriodoContagem,
+    aplicarPresetPeriodoContagem,
+    selecionarMesPeriodoContagem,
+    mudarAnoBasePeriodoContagem,
     recolherTodasCategoriasContagem,
     alternarDetalhesItemContagem,
     removerFiltroContagem,

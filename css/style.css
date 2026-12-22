@@ -1329,31 +1329,35 @@ body {
     grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
-.controles-contagem .col-atalhos {
-    grid-column: span 4;
-}
-
-.controles-contagem .col-inicio,
-.controles-contagem .col-fim {
-    grid-column: span 2;
-}
-
+.controles-contagem .col-periodo,
 .controles-contagem .col-tipo,
-.controles-contagem .col-grupo,
-.controles-contagem .col-origem,
-.controles-contagem .col-categoria {
+.controles-contagem .col-grupo {
     grid-column: span 4;
 }
 
+.controles-contagem .col-periodo {
+    position: relative;
+}
+
+.controles-contagem .col-origem,
+.controles-contagem .col-categoria,
 .controles-contagem .col-tipo-refeicao,
-.controles-contagem .col-tipo-uso,
+.controles-contagem .col-tipo-uso {
+    grid-column: span 3;
+}
+
 .controles-contagem .col-agrupar,
 .controles-contagem .col-ordenar {
     grid-column: span 3;
 }
 
 .controles-contagem .col-buscar {
-    grid-column: span 12;
+    grid-column: span 4;
+}
+
+.controles-contagem .col-limpar {
+    align-self: end;
+    grid-column: span 2;
 }
 
 .controles-contagem label,
@@ -1417,30 +1421,291 @@ body {
     color: var(--cor-secundaria);
 }
 
-.atalhos-contagem {
+.controles-contagem .btn-periodo-contagem {
+    align-items: center;
+    background: #fff;
+    border: 2px solid #2f8f6b;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(47, 143, 107, 0.12);
+    color: #1f5e4e;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    gap: 8px;
+    min-height: 38px;
+    padding: 6px 10px;
+    text-align: left;
+    width: 100%;
+}
+
+.controles-contagem .btn-periodo-contagem:hover {
+    background: #F4FAF6;
+    color: #1f5e4e;
+}
+
+.controles-contagem .btn-periodo-contagem:focus-visible {
+    outline: 2px solid rgba(47, 143, 107, 0.45);
+    outline-offset: 2px;
+}
+
+.controles-contagem .btn-periodo-contagem[aria-invalid="true"] {
+    border-color: var(--cor-alerta);
+    color: var(--cor-alerta);
+}
+
+.icone-calendario-periodo {
+    align-items: center;
+    color: #5e8f7b;
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+.periodo-rotulo {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.seta-periodo-contagem {
+    color: #5e8f7b;
+    flex: 0 0 auto;
+    font-size: 11px;
+    transition: transform 0.16s ease;
+}
+
+.controles-contagem .btn-periodo-contagem.aberto .seta-periodo-contagem {
+    transform: rotate(180deg);
+}
+
+.popover-periodo-contagem {
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: 14px;
+    box-shadow: 0 14px 34px rgba(48, 52, 50, 0.2);
+    left: 0;
+    overflow: hidden;
+    position: absolute;
+    top: calc(100% + 6px);
+    width: min(390px, calc(100vw - 40px));
+    z-index: 70;
+}
+
+.popover-periodo-contagem[hidden] {
+    display: none !important;
+}
+
+.periodo-presets {
+    background: #F7F8F6;
+    border-bottom: 1px solid #ECEFEB;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    padding: 10px 12px;
 }
 
-.atalhos-contagem button {
-    flex: 1 1 auto;
-    min-width: 100px;
+.controles-contagem .popover-periodo-contagem .periodo-preset-btn {
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    color: var(--cor-texto);
+    cursor: pointer;
+    flex: 0 1 auto;
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 32px;
+    padding: 5px 11px;
+    width: auto;
 }
 
-.atalhos-contagem .btn-limpar-contagem {
+.controles-contagem .popover-periodo-contagem .periodo-preset-btn:hover {
+    background: #E8F1ED;
+    border-color: #B7D3C4;
+    color: #1f5e4e;
+}
+
+.periodo-datas {
+    align-items: center;
+    border-bottom: 1px solid #ECEFEB;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    padding: 12px;
+}
+
+.periodo-data-pill {
+    align-items: center;
+    background: #E8F1ED;
+    border: 1px solid #B7D3C4;
+    border-radius: 10px;
+    color: #1f5e4e;
+    display: flex;
+    flex: 1 1 0;
+    font-size: 12px;
+    font-weight: 800;
+    gap: 5px;
+    min-width: 0;
+    padding: 4px 8px;
+}
+
+.periodo-data-pill > span {
+    flex: 0 0 auto;
+}
+
+.periodo-data-pill input {
+    background: transparent;
+    border: 0;
+    color: #1f5e4e;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    min-height: 26px;
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.periodo-data-pill input:focus {
+    border-radius: 4px;
+    outline: 2px solid rgba(47, 143, 107, 0.35);
+    outline-offset: 1px;
+}
+
+.controles-contagem .periodo-data-pill input[aria-invalid="true"] {
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.periodo-datas-seta {
+    color: #5e8f7b;
+    flex: 0 0 auto;
+    font-weight: 800;
+}
+
+.periodo-erro-contagem {
+    background: #FDECEC;
+    color: var(--cor-alerta);
+    font-size: 11.5px;
+    font-weight: 700;
+    margin: 0;
+    padding: 8px 12px;
+}
+
+.periodo-erro-contagem[hidden] {
+    display: none !important;
+}
+
+.periodo-meses-topo {
+    align-items: center;
+    color: #56836B;
+    display: flex;
+    font-size: 11.5px;
+    font-weight: 800;
+    gap: 8px;
+    justify-content: space-between;
+    letter-spacing: 0.03em;
+    padding: 10px 12px 4px;
+    text-transform: uppercase;
+}
+
+.controles-contagem .popover-periodo-contagem .btn-ano-periodo {
+    align-items: center;
+    background: #F0F4F1;
+    border: 1px solid var(--cor-borda);
+    border-radius: 50%;
+    color: #4e5450;
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 18px;
+    font-weight: 800;
+    height: 28px;
+    justify-content: center;
+    line-height: 1;
+    min-height: 28px;
+    padding: 0;
+    width: 28px;
+}
+
+.controles-contagem .popover-periodo-contagem .btn-ano-periodo:hover {
+    background: #E8F1ED;
+    color: #1f5e4e;
+}
+
+.controles-contagem .popover-periodo-contagem .btn-ano-periodo:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.periodo-meses-contagem {
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 4px 12px 14px;
+}
+
+.periodo-meses-bloco + .periodo-meses-bloco {
+    margin-top: 12px;
+}
+
+.periodo-meses-ano {
+    color: #56836B;
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.periodo-meses-grade {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.controles-contagem .popover-periodo-contagem .periodo-mes-btn {
+    background: #EAF5EF;
+    border: 0;
+    border-radius: 6px;
+    color: #2f6f5e;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 32px;
+    padding: 4px 2px;
+}
+
+.controles-contagem .popover-periodo-contagem .periodo-mes-btn:hover {
+    background: #D8EDE2;
+    color: #1f5e4e;
+}
+
+.controles-contagem .popover-periodo-contagem .periodo-mes-btn.incluido {
+    background: #CFE6D9;
+}
+
+.controles-contagem .popover-periodo-contagem .periodo-mes-btn.ativo {
+    background: #2F8F6B;
+    color: #fff;
+    font-weight: 800;
+}
+
+.controles-contagem .btn-limpar-contagem {
     background: transparent;
     border: 1px solid var(--cor-borda);
     color: var(--cor-texto);
+    font-size: 13px;
+    font-weight: 700;
+    min-height: 38px;
+    padding: 8px 10px;
 }
 
-.atalhos-contagem .btn-limpar-contagem:hover {
+.controles-contagem .btn-limpar-contagem:hover {
     background: var(--cor-selecionado);
     color: var(--cor-texto);
 }
 
-.atalhos-contagem .btn-limpar-contagem:disabled,
-.atalhos-contagem .btn-limpar-contagem:disabled:hover {
+.controles-contagem .btn-limpar-contagem:disabled,
+.controles-contagem .btn-limpar-contagem:disabled:hover {
     background: transparent;
     color: var(--cor-texto-cinza);
     cursor: default;
@@ -2026,27 +2291,20 @@ body {
         grid-template-columns: repeat(6, minmax(0, 1fr));
     }
 
-    .controles-contagem .col-atalhos {
-        grid-column: 1 / -1;
-    }
-
-    .controles-contagem .col-inicio,
-    .controles-contagem .col-fim {
-        grid-column: span 3;
-    }
-
+    .controles-contagem .col-periodo,
     .controles-contagem .col-tipo,
     .controles-contagem .col-grupo,
     .controles-contagem .col-origem,
     .controles-contagem .col-categoria,
     .controles-contagem .col-tipo-refeicao,
-    .controles-contagem .col-tipo-uso {
+    .controles-contagem .col-tipo-uso,
+    .controles-contagem .col-agrupar {
         grid-column: span 3;
     }
 
-    .controles-contagem .col-agrupar,
     .controles-contagem .col-ordenar,
-    .controles-contagem .col-buscar {
+    .controles-contagem .col-buscar,
+    .controles-contagem .col-limpar {
         grid-column: span 2;
     }
 }
@@ -2065,22 +2323,25 @@ body {
         display: grid;
     }
 
-    .controles-contagem .col-atalhos,
+    .controles-contagem .col-periodo,
     .controles-contagem .col-tipo,
     .controles-contagem .col-grupo,
     .controles-contagem .col-origem,
     .controles-contagem .col-categoria,
-    .controles-contagem .col-buscar {
+    .controles-contagem .col-buscar,
+    .controles-contagem .col-limpar {
         grid-column: 1 / -1;
     }
 
-    .controles-contagem .col-inicio,
-    .controles-contagem .col-fim,
     .controles-contagem .col-tipo-refeicao,
     .controles-contagem .col-tipo-uso,
     .controles-contagem .col-agrupar,
     .controles-contagem .col-ordenar {
         grid-column: span 1;
+    }
+
+    .popover-periodo-contagem {
+        width: min(360px, calc(100vw - 32px));
     }
 
     .atalhos-paineis-contagem {

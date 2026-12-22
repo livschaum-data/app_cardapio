@@ -11,7 +11,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icone/icone-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icone/icone-180.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="css/style.css?v=20261221-corrige-grupo-mensal">
+    <link rel="stylesheet" href="css/style.css?v=20261222-filtro-periodo-9m">
 </head>
 <body>
     <div id="app">
@@ -421,19 +421,48 @@
                 <span class="seta-filtros-contagem" aria-hidden="true">&#9662;</span>
             </button>
             <div id="filtros-contagem" class="controles controles-contagem">
-                <div class="atalhos-contagem col-atalhos">
-                    <button type="button" onclick="usarSemanaAtualContagem()">Semana atual</button>
-                    <button type="button" onclick="usarMesAtualContagem()">M&ecirc;s atual</button>
-                    <button type="button" class="btn-limpar-contagem" onclick="limparFiltrosContagem()">Limpar filtros</button>
+                <div class="contagem-campo col-periodo" id="seletor-periodo-contagem">
+                    <span class="contagem-campo-rotulo">Per&iacute;odo</span>
+                    <button type="button" id="btn-periodo-contagem" class="btn-periodo-contagem" aria-haspopup="dialog" aria-expanded="false" aria-controls="popover-periodo-contagem" onclick="alternarPopoverPeriodoContagem()">
+                        <span class="icone-calendario-periodo" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                                <path d="M16 3v4M8 3v4M3 10h18"></path>
+                            </svg>
+                        </span>
+                        <span id="contagem-periodo-rotulo" class="periodo-rotulo">Selecionar per&iacute;odo</span>
+                        <span class="seta-periodo-contagem" aria-hidden="true">&#9662;</span>
+                    </button>
+                    <div id="popover-periodo-contagem" class="popover-periodo-contagem" role="dialog" aria-label="Selecionar per&iacute;odo" hidden>
+                        <div class="periodo-presets" role="group" aria-label="Atalhos de per&iacute;odo">
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('semana')">Semana atual</button>
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('mes')">M&ecirc;s atual</button>
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('3m')" title="&Uacute;ltimos 3 meses">3M</button>
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('6m')" title="&Uacute;ltimos 6 meses">6M</button>
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('9m')" title="&Uacute;ltimos 9 meses">9M</button>
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('12m')" title="&Uacute;ltimos 12 meses">12M</button>
+                            <button type="button" class="periodo-preset-btn" onclick="aplicarPresetPeriodoContagem('tudo')">Todo Per&iacute;odo</button>
+                        </div>
+                        <div class="periodo-datas">
+                            <label class="periodo-data-pill">
+                                <span>De:</span>
+                                <input type="date" id="contagem-inicio" onchange="renderizarContagemAlimentos()" aria-label="Data inicial do per&iacute;odo">
+                            </label>
+                            <span class="periodo-datas-seta" aria-hidden="true">&rarr;</span>
+                            <label class="periodo-data-pill">
+                                <span>At&eacute;:</span>
+                                <input type="date" id="contagem-fim" onchange="renderizarContagemAlimentos()" aria-label="Data final do per&iacute;odo">
+                            </label>
+                        </div>
+                        <p id="periodo-erro-contagem" class="periodo-erro-contagem" role="alert" hidden></p>
+                        <div class="periodo-meses-topo">
+                            <button type="button" id="btn-periodo-ano-anterior" class="btn-ano-periodo" onclick="mudarAnoBasePeriodoContagem(-2)" aria-label="Mostrar anos anteriores">&lsaquo;</button>
+                            <span>Selecionar por m&ecirc;s</span>
+                            <button type="button" id="btn-periodo-ano-proximo" class="btn-ano-periodo" onclick="mudarAnoBasePeriodoContagem(2)" aria-label="Mostrar pr&oacute;ximos anos">&rsaquo;</button>
+                        </div>
+                        <div id="periodo-meses-contagem" class="periodo-meses-contagem"></div>
+                    </div>
                 </div>
-                <label class="col-inicio">
-                    In&iacute;cio
-                    <input type="date" id="contagem-inicio" onchange="renderizarContagemAlimentos()">
-                </label>
-                <label class="col-fim">
-                    Fim
-                    <input type="date" id="contagem-fim" onchange="renderizarContagemAlimentos()">
-                </label>
                 <label class="col-tipo">
                     Tipo de contagem
                     <select id="contagem-modo" onchange="renderizarContagemAlimentos()">
@@ -491,6 +520,7 @@
                     Buscar
                     <input type="search" id="contagem-busca" placeholder="Nome, categoria ou tag" oninput="agendarRenderizacaoContagem()">
                 </label>
+                <button type="button" id="btn-limpar-filtros-contagem" class="btn-limpar-contagem col-limpar" onclick="limparFiltrosContagem()">Limpar filtros</button>
             </div>
             <div id="chips-filtros-contagem" class="chips-filtros-contagem" aria-live="polite" hidden></div>
             <div id="acoes-grupos-contagem" class="acoes-grupos-contagem" role="group" aria-label="A&ccedil;&otilde;es das categorias" hidden>
@@ -873,13 +903,13 @@
     <div id="menu-acoes-registro" class="menu-acoes-registro" role="menu" aria-label="Ações do registro" hidden></div>
 
     <!-- Ao publicar, atualize o ?v= de todos os assets juntos (mesma versao). -->
-    <script src="js/nucleo-cardapio.js?v=20261221-corrige-grupo-mensal"></script>
-    <script src="js/gerenciador-listas.js?v=20261221-corrige-grupo-mensal"></script>
-    <script src="js/supabase-config.js?v=20261221-corrige-grupo-mensal"></script>
+    <script src="js/nucleo-cardapio.js?v=20261222-filtro-periodo-9m"></script>
+    <script src="js/gerenciador-listas.js?v=20261222-filtro-periodo-9m"></script>
+    <script src="js/supabase-config.js?v=20261222-filtro-periodo-9m"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-    <script src="js/app.js?v=20261221-corrige-grupo-mensal"></script>
-    <script src="js/livro.js?v=20261221-corrige-grupo-mensal"></script>
-    <script src="js/agenda-receitas.js?v=20261221-corrige-grupo-mensal"></script>
+    <script src="js/app.js?v=20261222-filtro-periodo-9m"></script>
+    <script src="js/livro.js?v=20261222-filtro-periodo-9m"></script>
+    <script src="js/agenda-receitas.js?v=20261222-filtro-periodo-9m"></script>
 </body>
 </html>
 
